@@ -9,6 +9,7 @@ import { GOAL_COLORS, GOAL_ICONS } from '../utils/constants.js';
 import { saveNewTransaction } from '../services/transactions.js';
 import PageHeader from '../components/PageHeader.jsx';
 import MonthPicker from '../components/MonthPicker.jsx';
+import LiveMoney from '../components/LiveMoney.jsx';
 import Welcome from '../components/Welcome.jsx';
 import EvolutionChart from '../components/EvolutionChart.jsx';
 import CategoryBars from '../components/CategoryBars.jsx';
@@ -84,7 +85,7 @@ export default function Dashboard() {
               <Stat label={`Ingresos de ${mes}`} value={formatMoney(kpis.ingresosMes)} />
               <Stat label={`Gastos de ${mes}`} value={formatMoney(kpis.gastosMes)} hint={comparacion(kpis.gastosMes, kpis.gastosMesAnterior, monthName(shiftMonth(month, -1)))} />
               <Stat label="Ahorrado en metas" value={formatMoney(kpis.totalAhorrado)} hint={`${data.totalMetas} ${data.totalMetas === 1 ? 'meta' : 'metas'}`} />
-              {data.conInteres.cantidad > 0 && <Stat label="Dinero con interés" value={formatMoney(data.conInteres.valor)} hint={`${formatMoney(data.conInteres.ganado)} ganados. Va aparte del balance`} />}
+              {data.conInteres.cantidad > 0 && <Stat label="Dinero con interés" value={<LiveMoney {...data.conInteres} />} hint={<><LiveMoney {...data.conInteres} valor={data.conInteres.ganado} detail={false} /> ganados. Va aparte del balance</>} />}
             </dl>
           </section>
 

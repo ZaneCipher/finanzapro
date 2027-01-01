@@ -23,6 +23,7 @@ const createFormats = () => {
   return {
     money: new Intl.NumberFormat(locale, { style: 'currency', currency }),
     exact: new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 9 }),
+    live: new Intl.NumberFormat(locale, { style: 'currency', currency, minimumFractionDigits: 9, maximumFractionDigits: 9 }),
     short: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }),
   };
 };
@@ -37,6 +38,9 @@ export const formatMoney = (n) => formats.money.format(Number(n) || 0);
 
 // Muestra todos los decimales que tenga el monto, hasta nueve
 export const formatExact = (n) => formats.exact.format(Number(n) || 0);
+
+// Siempre con nueve decimales, para que el contador no cambie de ancho
+export const formatLive = (n) => formats.live.format(n);
 
 // Para los ejes: 800, 4.500, 12 mil, 1,5 M
 export const formatShort = (n) => {

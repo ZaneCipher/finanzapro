@@ -114,3 +114,18 @@ test('guarda y calcula montos con nueve decimales, sin cambiar los que tienen do
   assert.equal(unDia(100.5).valor, 100.53);
   assert.equal(unDia(100.123456789).valor, Number((100.123456789 * (1 + 0.1 / 365)).toFixed(9)));
 });
+
+test('lo que gana por día lleva justo al valor del día siguiente, y lo ganado hoy se puede quitar', async () => {
+  const datos = { pago: 'diario', tasas: [{ desde: '2026-01-01', valor: 10 }, { desde: '2026-03-01', valor: 20 }], movimientos: [{ fecha: '2026-01-01', monto: 1000.123456789 }] };
+  for (const [dia, siguiente] of [['2026-01-01', '2026-01-02'], ['2026-02-28', '2026-03-01'], ['2026-03-01', '2026-03-02']]) {
+    const { puntos, porDia } = simular(datos, [dia]);
+    assert.ok(Math.abs(puntos[0].valor + porDia - simular(datos, [siguiente]).puntos[0].valor) < 3e-9, dia);
+  }
+
+  const { data: a } = await pedir('POST', '', { nombre: 'Aplicación', tasa: 36.5, pago: 'diario', monto: 1000 });
+  assert.equal(a.porDia, 1);
+  assert.equal(new Date(a.desde).getHours(), 0);
+  assert.equal((await pedir('POST', `/${a.id}/movimientos`, { tipo: 'quitar', monto: 1001.5 })).status, 400);
+  const { data } = await pedir('POST', `/${a.id}/movimientos`, { tipo: 'quitar', monto: 1000.75 });
+  assert.deepEqual([data.valor, data.ganado, data.porDia], [0, 0.75, 0]);
+});

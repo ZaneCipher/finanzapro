@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { formatExact, todayInput } from '../utils/format.js';
+import { todayInput } from '../utils/format.js';
 import { amountText, DECIMALES_INTERES as decimals, parseAmount } from '../utils/amount.js';
 import useSubmit from '../hooks/useSubmit.js';
 import AmountInput from './AmountInput.jsx';
+import LiveMoney from './LiveMoney.jsx';
 import ErrorAlert from './ErrorAlert.jsx';
 import FormActions from './FormActions.jsx';
 
@@ -84,7 +85,7 @@ export function SavingMovementForm({ saving: ahorro, tipo, onSubmit, onCancel })
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      <p className="text-sm text-muted">Hoy tienes <strong className="text-ink">{formatExact(ahorro.valor)}</strong> en {ahorro.nombre}.</p>
+      <p className="text-sm text-muted">Hoy tienes <strong className="text-ink"><LiveMoney {...ahorro} /></strong> en {ahorro.nombre}.</p>
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label htmlFor="mov-monto" className="label">{quitar ? 'Cuánto quitas' : 'Cuánto agregas'}</label>

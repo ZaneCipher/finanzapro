@@ -3,7 +3,11 @@ const { simular, redondear, DECIMALES } = require('../utils/interes');
 const { hoy } = require('../utils/fechas');
 const fallo = require('../utils/errores');
 
-const estadoDeHoy = (ahorro) => simular(ahorro, [hoy()]).puntos[0];
+// Con porDia y desde (cuándo empezó el día) la interfaz muestra cómo sube el valor a cada momento
+const estadoDeHoy = (ahorro) => {
+  const { puntos, porDia } = simular(ahorro, [hoy()]);
+  return { ...puntos[0], porDia, desde: new Date().setHours(0, 0, 0, 0) };
+};
 
 // Agregar, quitar o borrar algo con fecha pasada puede dejar un retiro posterior sin dinero suficiente
 const exigirFondos = (ahorro) => {
@@ -13,7 +17,7 @@ const exigirFondos = (ahorro) => {
 
 const sumar = (estados) => {
   const total = (k) => redondear(estados.reduce((n, e) => n + e[k], 0), DECIMALES);
-  return { valor: total('valor'), aportado: total('aportado'), ganado: total('ganado') };
+  return { valor: total('valor'), aportado: total('aportado'), ganado: total('ganado'), porDia: estados.reduce((n, e) => n + e.porDia, 0), desde: new Date().setHours(0, 0, 0, 0) };
 };
 
 const totalConInteres = async (usuario) => {

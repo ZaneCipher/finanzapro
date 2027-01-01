@@ -186,5 +186,6 @@ test('el resumen incluye el dinero con interés sin sumarlo al balance', async (
   await bien('POST', '/savings', { nombre: 'Banco', tasa: 0, monto: 700 });
   const { kpis, conInteres } = await bien('GET', '/dashboard');
   assert.equal(kpis.balanceTotal, 100);
-  assert.deepEqual(conInteres, { cantidad: 1, valor: 700, aportado: 700, ganado: 0 });
+  const { desde, ...resto } = conInteres;
+  assert.deepEqual(resto, { cantidad: 1, valor: 700, aportado: 700, ganado: 0, porDia: 0 });
 });

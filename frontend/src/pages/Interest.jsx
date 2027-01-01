@@ -3,10 +3,11 @@ import { ArrowDownLeft, ArrowUpRight, Landmark, Minus, Pencil, Plus, Trash2 } fr
 import api from '../services/api.js';
 import useDelete from '../hooks/useDelete.js';
 import useLoad from '../hooks/useLoad.js';
-import { formatDate, formatExact, formatMoney } from '../utils/format.js';
+import { formatDate, formatExact } from '../utils/format.js';
 import PageHeader from '../components/PageHeader.jsx';
 import Tabs, { AHORRO_TABS } from '../components/Tabs.jsx';
 import Modal from '../components/Modal.jsx';
+import LiveMoney from '../components/LiveMoney.jsx';
 import Projection from '../components/Projection.jsx';
 import { PAGOS, SavingForm, SavingMovementForm } from '../components/SavingForm.jsx';
 import Spinner from '../components/Spinner.jsx';
@@ -99,14 +100,14 @@ export default function Interest() {
         <>
           {ahorros.length > 1 && (
             <section aria-label="Tus bancos y aplicaciones">
-              <p className="mb-3 text-sm text-muted">En total tienes <strong className="text-ink">{formatMoney(data.total.valor)}</strong>, con <strong className="text-ink">{formatMoney(data.total.ganado)}</strong> de interés ganado.</p>
+              <p className="mb-3 text-sm text-muted">En total tienes <strong className="text-ink"><LiveMoney {...data.total} detail={false} /></strong>, con <strong className="text-ink"><LiveMoney {...data.total} valor={data.total.ganado} detail={false} /></strong> de interés ganado.</p>
               <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {ahorros.map((a) => (
                   <li key={a.id}>
                     <button onClick={() => setSelected(a.id)} aria-pressed={a.id === ahorro.id}
                       className={`flex w-full items-center justify-between gap-3 rounded-xl border bg-surface px-4 py-3 text-left text-sm transition-colors ${a.id === ahorro.id ? 'border-primary ring-1 ring-primary' : 'border-line hover:bg-soft'}`}>
                       <span className="min-w-0"><span className="block truncate font-bold">{a.nombre}</span><span className="text-muted">{porcentaje(a.tasa)} anual</span></span>
-                      <span className="shrink-0 font-bold tabular-nums">{formatMoney(a.valor)}</span>
+                      <span className="shrink-0 font-bold tabular-nums"><LiveMoney {...a} detail={false} /></span>
                     </button>
                   </li>
                 ))}
@@ -128,10 +129,10 @@ export default function Interest() {
                   </div>
                 </div>
                 <p className="mt-5 text-sm text-muted">Hoy tienes</p>
-                <p className="break-words text-3xl font-extrabold tracking-tight">{formatExact(ahorro.valor)}</p>
+                <p className="break-words text-3xl font-extrabold tracking-tight"><LiveMoney {...ahorro} /></p>
                 <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-4">
                   <Value label={ahorro.aportado < 0 ? 'Quitaste de más' : 'Pusiste'}>{formatExact(Math.abs(ahorro.aportado))}</Value>
-                  <Value label="Interés ganado"><span className="text-good">+{formatExact(ahorro.ganado)}</span></Value>
+                  <Value label="Interés ganado"><span className="text-good">+<LiveMoney {...ahorro} valor={ahorro.ganado} /></span></Value>
                 </dl>
                 <div className="mt-5 grid grid-cols-2 gap-2">
                   <button onClick={() => setModal('agregar')} className="btn-primary !px-3"><Plus className="h-4 w-4" aria-hidden="true" /> Agregar</button>

@@ -1,21 +1,73 @@
+@import '@fontsource-variable/manrope';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* Colores por su función. Cada tema define los suyos. in / out son ingresos y gastos en los gráficos. */
+:root {
+  color-scheme: light;
+  --page: 240 246 243;
+  --surface: 255 255 255;
+  --soft: 231 240 236;
+  --line: 211 224 218;
+  --ink: 16 35 30;
+  --muted: 80 100 92;
+  --brand: 13 63 55;
+  --brand-soft: 178 212 201;
+  --on-brand: 255 255 255;
+  --primary: 15 118 96;
+  --primary-strong: 11 94 76;
+  --on-primary: 255 255 255;
+  --accent: 245 190 80;
+  --in: 26 156 123;
+  --out: 226 112 63;
+  --good: 15 107 82;
+  --good-soft: 220 241 233;
+  --warn: 133 84 0;
+  --warn-soft: 253 240 210;
+  --bad: 172 48 26;
+  --bad-soft: 252 230 223;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --page: 11 21 18;
+  --surface: 19 35 31;
+  --soft: 29 50 44;
+  --line: 41 66 59;
+  --ink: 232 241 238;
+  --muted: 160 182 174;
+  --brand: 9 47 41;
+  --brand-soft: 160 199 187;
+  --primary: 62 190 153;
+  --primary-strong: 92 208 174;
+  --on-primary: 5 32 25;
+  --in: 47 174 138;
+  --out: 232 120 79;
+  --good: 98 211 176;
+  --good-soft: 21 62 52;
+  --warn: 246 196 96;
+  --warn-soft: 64 49 18;
+  --bad: 255 150 124;
+  --bad-soft: 74 34 24;
+}
+
 @layer base {
-  html { color-scheme: light; }
-  body { @apply bg-slate-50 text-slate-800 antialiased font-sans; }
-  :focus-visible { @apply outline-none ring-2 ring-indigo-500 ring-offset-2 ring-offset-white; }
+  body { @apply bg-page text-ink antialiased font-sans; }
+  :focus-visible { @apply outline-none ring-2 ring-primary ring-offset-2 ring-offset-surface; }
+  h1, h2, h3 { text-wrap: balance; }
 }
 
 @layer components {
-  .input { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200; }
-  .label { @apply mb-1 block text-sm font-semibold text-slate-700; }
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60; }
-  .btn-primary { @apply btn bg-indigo-600 text-white hover:bg-indigo-700; }
-  .btn-success { @apply btn bg-emerald-600 text-white hover:bg-emerald-700; }
-  .btn-ghost { @apply btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-50; }
-  .card { @apply rounded-2xl border border-slate-200 bg-white p-5 shadow-sm; }
+  .input { @apply w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30; }
+  .label { @apply mb-1.5 block text-sm font-semibold text-ink; }
+  .btn { @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60; }
+  .btn-primary { @apply btn bg-primary text-on-primary hover:bg-primary-strong; }
+  .btn-ghost { @apply btn border border-line bg-surface text-ink hover:bg-soft; }
+  .btn-icon { @apply inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-soft hover:text-ink; }
+  .card { @apply rounded-2xl border border-line bg-surface p-5 sm:p-6; }
+  .card-title { @apply text-base font-bold text-ink; }
+  .link { @apply text-sm font-bold text-primary underline-offset-4 hover:underline; }
 }
 
 @media (prefers-reduced-motion: reduce) {

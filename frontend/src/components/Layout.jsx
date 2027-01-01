@@ -1,62 +1,73 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { LayoutDashboard, ArrowLeftRight, PiggyBank, LogOut, BarChart3 } from 'lucide-react';
+import { LayoutDashboard, ArrowLeftRight, Gauge, PiggyBank, UserRound, LogOut, Moon, Sun } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+import useTheme from '../hooks/useTheme.js';
+import Logo from './Logo.jsx';
 
 const links = [
   { to: '/', label: 'Resumen', icon: LayoutDashboard, end: true },
   { to: '/movimientos', label: 'Movimientos', icon: ArrowLeftRight },
+  { to: '/presupuestos', label: 'Presupuestos', icon: Gauge },
   { to: '/metas', label: 'Metas', icon: PiggyBank },
+  { to: '/cuenta', label: 'Cuenta', icon: UserRound },
 ];
 
-const linkClass = ({ isActive }) =>
-  `flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-    isActive ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-100'
+const sideLink = ({ isActive }) =>
+  `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors ${
+    isActive ? 'bg-white/15 text-on-brand' : 'text-brand-soft hover:bg-white/10 hover:text-on-brand'
   }`;
+
+const sideButton = 'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-brand-soft transition-colors hover:bg-white/10 hover:text-on-brand';
 
 export default function Layout() {
   const { user, logout } = useAuth();
+  const { isDark, setTheme } = useTheme();
+  const ThemeIcon = isDark ? Sun : Moon;
+  const themeLabel = isDark ? 'Modo claro' : 'Modo oscuro';
+  const toggleTheme = () => setTheme(isDark ? 'light' : 'dark');
+
   return (
-    <div className="min-h-screen pb-20 sm:pb-0">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-          <div className="flex items-center gap-2">
-            <div className="rounded-lg bg-indigo-600 p-1.5 text-emerald-300">
-              <BarChart3 className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <span className="text-lg font-extrabold tracking-tight text-slate-900">FinanzaPro</span>
-          </div>
-
-          <nav className="hidden gap-1 sm:flex" aria-label="Principal">
-            {links.map(({ to, label, icon: Icon, end }) => (
-              <NavLink key={to} to={to} end={end} className={linkClass}>
-                <Icon className="h-4 w-4" aria-hidden="true" />
-                {label}
-              </NavLink>
-            ))}
-          </nav>
-
-          <div className="flex items-center gap-3">
-            <span className="hidden text-sm font-semibold text-slate-600 md:block">{user?.nombre}</span>
-            <button onClick={logout} className="btn-ghost !px-3 !py-1.5" aria-label="Cerrar sesión">
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Salir</span>
-            </button>
-          </div>
+    <div className="min-h-screen lg:pl-60">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-brand px-4 py-6 text-on-brand lg:flex">
+        <Logo className="px-3" />
+        <nav className="mt-8 space-y-1" aria-label="Principal">
+          {links.map(({ to, label, icon: Icon, end }) => (
+            <NavLink key={to} to={to} end={end} className={sideLink}>
+              <Icon className="h-5 w-5" aria-hidden="true" />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="mt-auto space-y-1 border-t border-white/15 pt-4">
+          <p className="truncate px-3 pb-2 text-sm font-semibold" title={user?.email}>{user?.nombre}</p>
+          <button onClick={toggleTheme} className={sideButton}>
+            <ThemeIcon className="h-5 w-5" aria-hidden="true" /> {themeLabel}
+          </button>
+          <button onClick={logout} className={sideButton}>
+            <LogOut className="h-5 w-5" aria-hidden="true" /> Cerrar sesión
+          </button>
         </div>
+      </aside>
+
+      <header className="flex items-center justify-between bg-brand px-4 py-3 text-on-brand lg:hidden">
+        <Logo />
+        <button onClick={toggleTheme} aria-label={themeLabel} className="rounded-lg p-2 hover:bg-white/10">
+          <ThemeIcon className="h-5 w-5" aria-hidden="true" />
+        </button>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-6">
+      <main className="mx-auto max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-12 lg:pt-10">
         <Outlet />
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-slate-200 bg-white sm:hidden" aria-label="Móvil">
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Principal">
         {links.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}
             end={end}
             className={({ isActive }) =>
-              `flex flex-col items-center gap-0.5 py-2.5 text-xs font-semibold ${isActive ? 'text-emerald-700' : 'text-slate-500'}`
+              `flex flex-col items-center gap-1 border-t-2 py-2 text-[11px] font-semibold ${isActive ? 'border-primary text-primary' : 'border-transparent text-muted'}`
             }
           >
             <Icon className="h-5 w-5" aria-hidden="true" />

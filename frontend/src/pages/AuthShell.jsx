@@ -1,33 +1,23 @@
-import { BarChart3, PiggyBank, TrendingUp } from 'lucide-react';
+import Logo from '../components/Logo.jsx';
 
 export default function AuthShell({ title, subtitle, children, footer }) {
   return (
-    <div className="grid min-h-screen lg:grid-cols-2">
-      <aside className="hidden flex-col justify-between bg-indigo-600 p-12 text-white lg:flex">
-        <div className="flex items-center gap-2">
-          <div className="rounded-lg bg-white/15 p-1.5 text-emerald-300"><BarChart3 className="h-6 w-6" aria-hidden="true" /></div>
-          <span className="text-xl font-extrabold">FinanzaPro</span>
+    <div className="grid min-h-screen lg:grid-cols-[1fr_1.1fr]">
+      <aside className="flex flex-col justify-between gap-16 bg-brand px-6 py-6 text-on-brand lg:p-12">
+        <Logo />
+        <div className="hidden lg:block">
+          <h2 className="max-w-md text-4xl font-extrabold leading-tight tracking-tight">Sabe a dónde va tu dinero y cuándo llegas a tu meta.</h2>
+          <p className="mt-5 max-w-sm text-brand-soft">Anota lo que entra y lo que sale, ponle límite a tus gastos y ahorra para lo que quieres.</p>
         </div>
-        <div>
-          <h2 className="max-w-md text-4xl font-extrabold leading-tight">Sabe a dónde va tu dinero y cuándo llegas a tu meta.</h2>
-          <ul className="mt-8 space-y-4 text-indigo-100">
-            <li className="flex items-center gap-3"><TrendingUp className="h-5 w-5 text-emerald-300" aria-hidden="true" /> Ingresos y gastos por categoría, mes a mes</li>
-            <li className="flex items-center gap-3"><PiggyBank className="h-5 w-5 text-emerald-300" aria-hidden="true" /> Metas de ahorro con progreso y fecha límite</li>
-          </ul>
-        </div>
-        <p className="text-sm text-indigo-200">Tus datos son privados: solo tú ves tus movimientos y metas.</p>
+        <p className="hidden text-sm text-brand-soft lg:block">Solo tú ves tus movimientos y tus metas.</p>
       </aside>
 
-      <section className="flex items-center justify-center px-4 py-12">
+      <section className="flex items-start justify-center px-6 py-10 lg:items-center">
         <div className="w-full max-w-sm">
-          <div className="mb-8 flex items-center gap-2 lg:hidden">
-            <div className="rounded-lg bg-indigo-600 p-1.5 text-emerald-300"><BarChart3 className="h-5 w-5" aria-hidden="true" /></div>
-            <span className="text-lg font-extrabold">FinanzaPro</span>
-          </div>
-          <h1 className="text-2xl font-extrabold text-slate-900">{title}</h1>
-          <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
-          <div className="mt-6">{children}</div>
-          <p className="mt-6 text-center text-sm text-slate-600">{footer}</p>
+          <h1 className="text-2xl font-extrabold tracking-tight">{title}</h1>
+          <p className="mt-1 text-sm text-muted">{subtitle}</p>
+          <div className="mt-7">{children}</div>
+          <p className="mt-6 text-sm text-muted">{footer}</p>
         </div>
       </section>
     </div>

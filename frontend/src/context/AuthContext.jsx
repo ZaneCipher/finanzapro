@@ -41,12 +41,22 @@ export function AuthProvider({ children }) {
     persist(data);
   }, []);
 
+  const updateName = useCallback(async (nombre) => {
+    const { data } = await api.put('/auth/me', { nombre });
+    setUser(data.user);
+  }, []);
+
+  const changePassword = useCallback(async (actual, nueva) => {
+    const { data } = await api.put('/auth/password', { actual, nueva });
+    persist(data);
+  }, []);
+
   const logout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
     setUser(null);
   }, []);
 
-  const value = useMemo(() => ({ user, loading, login, register, logout }), [user, loading, login, register, logout]);
+  const value = useMemo(() => ({ user, loading, login, register, updateName, changePassword, logout }), [user, loading, login, register, updateName, changePassword, logout]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

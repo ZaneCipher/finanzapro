@@ -1,143 +1,177 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeftRight, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
+import { ArrowLeftRight, Download, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import api, { getErrorMessage } from '../services/api.js';
-import { formatDate, formatMoney } from '../utils/format.js';
+import { downloadCsv, saveNewTransaction } from '../services/transactions.js';
+import useLoad from '../hooks/useLoad.js';
+import { formatDay, formatMoney } from '../utils/format.js';
 import { TODAS_LAS_CATEGORIAS } from '../utils/constants.js';
+import PageHeader from '../components/PageHeader.jsx';
+import MonthPicker from '../components/MonthPicker.jsx';
 import Modal from '../components/Modal.jsx';
 import TransactionForm from '../components/TransactionForm.jsx';
+import TransactionRow from '../components/TransactionRow.jsx';
+import RecurringList from '../components/RecurringList.jsx';
 import Spinner from '../components/Spinner.jsx';
 import ErrorAlert from '../components/ErrorAlert.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 
-export default function Transactions() {
-  const [items, setItems] = useState([]);
-  const [resumen, setResumen] = useState({ ingresos: 0, egresos: 0, balance: 0 });
-  const [filters, setFilters] = useState({ tipo: '', categoria: '', mes: '' });
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [modal, setModal] = useState(null); // { editing: tx | null }
+const SIN_FILTROS = { q: '', tipo: '', categoria: '', mes: '' };
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const params = {};
-      if (filters.tipo) params.tipo = filters.tipo;
-      if (filters.categoria) params.categoria = filters.categoria;
-      if (filters.mes) [params.anio, params.mes] = filters.mes.split('-');
-      const res = await api.get('/transactions', { params });
-      setItems(res.data.transacciones);
-      setResumen(res.data.resumen);
-    } catch (err) {
-      setError(getErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
+const tabClass = ({ isActive }) =>
+  `-mb-px border-b-2 px-1 pb-3 text-sm font-bold ${isActive ? 'border-primary text-ink' : 'border-transparent text-muted hover:text-ink'}`;
+
+function TransactionList({ version }) {
+  const [filters, setFilters] = useState(SIN_FILTROS);
+  const [search, setSearch] = useState('');
+  const [editing, setEditing] = useState(null);
+
+  // Espera a que se deje de escribir antes de buscar
+  useEffect(() => {
+    const timer = setTimeout(() => setFilters((f) => (f.q === search.trim() ? f : { ...f, q: search.trim() })), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const params = useMemo(() => {
+    const { mes, ...rest } = filters;
+    const activos = Object.fromEntries(Object.entries(rest).filter(([, v]) => v));
+    return mes ? { ...activos, anio: mes.slice(0, 4), mes: mes.slice(5) } : activos;
   }, [filters]);
-
-  useEffect(() => { load(); }, [load]);
+  // version cambia cuando se agrega un movimiento desde el encabezado
+  const fetcher = useCallback(() => api.get('/transactions', { params }), [params, version]);
+  const { data, loading, error, load, setError } = useLoad(fetcher);
 
   const setFilter = (k, v) => setFilters((f) => ({ ...f, [k]: v }));
-  const hasFilters = filters.tipo || filters.categoria || filters.mes;
+  const hasFilters = Object.keys(params).length > 0;
+  const clear = () => { setSearch(''); setFilters(SIN_FILTROS); };
+
+  const attempt = async (action) => {
+    try { await action(); } catch (err) { setError(getErrorMessage(err)); }
+  };
 
   const save = async (payload) => {
-    if (modal.editing) await api.put(`/transactions/${modal.editing._id}`, payload);
-    else await api.post('/transactions', payload);
-    setModal(null);
+    await api.put(`/transactions/${editing._id}`, payload);
+    setEditing(null);
     await load();
   };
 
-  const remove = async (tx) => {
+  const remove = (tx) => {
     const aviso = tx.meta ? ' También se restará de lo ahorrado en la meta.' : '';
     if (!window.confirm(`¿Eliminar este movimiento de ${formatMoney(tx.monto)}?${aviso}`)) return;
-    try {
-      await api.delete(`/transactions/${tx._id}`);
-      await load();
-    } catch (err) {
-      setError(getErrorMessage(err));
-    }
+    attempt(async () => { await api.delete(`/transactions/${tx._id}`); await load(); });
+  };
+
+  const dias = useMemo(() => {
+    const grupos = new Map();
+    data?.transacciones.forEach((t) => {
+      const dia = t.fecha.slice(0, 10);
+      grupos.set(dia, [...(grupos.get(dia) || []), t]);
+    });
+    return [...grupos];
+  }, [data]);
+
+  return (
+    <>
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_auto]" aria-label="Filtros">
+        <label className="relative block">
+          <span className="sr-only">Buscar</span>
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+          <input type="search" className="input !pl-9" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por descripción" maxLength={100} />
+        </label>
+        <select aria-label="Tipo" className="input" value={filters.tipo} onChange={(e) => setFilter('tipo', e.target.value)}>
+          <option value="">Ingresos y gastos</option>
+          <option value="ingreso">Solo ingresos</option>
+          <option value="egreso">Solo gastos</option>
+        </select>
+        <select aria-label="Categoría" className="input" value={filters.categoria} onChange={(e) => setFilter('categoria', e.target.value)}>
+          <option value="">Todas las categorías</option>
+          {TODAS_LAS_CATEGORIAS.map((c) => <option key={c}>{c}</option>)}
+        </select>
+        <MonthPicker value={filters.mes} onChange={(v) => setFilter('mes', v)} allowAll />
+      </section>
+
+      <ErrorAlert message={error} onRetry={load} />
+      {loading && !data && <Spinner label="Cargando movimientos…" />}
+
+      {data && (
+        <section className={`card transition-opacity ${loading ? 'opacity-60' : ''}`}>
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-line pb-4">
+            <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+              {[['Ingresos', data.resumen.ingresos], ['Gastos', data.resumen.egresos], ['Balance', data.resumen.balance]].map(([label, value]) => (
+                <div key={label} className="flex gap-2"><dt className="text-muted">{label}</dt><dd className="font-bold">{formatMoney(value)}</dd></div>
+              ))}
+            </dl>
+            <div className="flex gap-4">
+              {hasFilters && <button onClick={clear} className="link">Quitar filtros</button>}
+              {data.cantidad > 0 && (
+                <button onClick={() => attempt(() => downloadCsv(params))} className="link inline-flex items-center gap-1.5"><Download className="h-4 w-4" aria-hidden="true" /> Descargar para Excel</button>
+              )}
+            </div>
+          </div>
+
+          {dias.length === 0 ? (
+            <EmptyState
+              icon={ArrowLeftRight}
+              title={hasFilters ? 'Nada coincide con los filtros' : 'Aún no registras movimientos'}
+              text={hasFilters ? 'Prueba con otra búsqueda, categoría o mes.' : 'Agrega tu primer ingreso o gasto con el botón de arriba.'}
+            />
+          ) : (
+            dias.map(([dia, items]) => (
+              <div key={dia} className="pt-5">
+                <h2 className="text-sm font-semibold text-muted">{formatDay(dia)}</h2>
+                <ul className="divide-y divide-line">
+                  {items.map((t) => (
+                    <TransactionRow key={t._id} item={t} detail={[t.categoria, t.meta && 'ahorro', t.fijo && 'fijo'].filter(Boolean).join(', ')}>
+                      <button onClick={() => setEditing(t)} aria-label="Editar movimiento" className="btn-icon"><Pencil className="h-4 w-4" /></button>
+                      <button onClick={() => remove(t)} aria-label="Eliminar movimiento" className="btn-icon hover:!text-bad"><Trash2 className="h-4 w-4" /></button>
+                    </TransactionRow>
+                  ))}
+                </ul>
+              </div>
+            ))
+          )}
+          {data.cantidad > data.transacciones.length && (
+            <p className="pt-4 text-center text-sm text-muted">Se muestran los {data.transacciones.length} más recientes de {data.cantidad}. Elige un mes para ver los demás.</p>
+          )}
+        </section>
+      )}
+
+      {editing && (
+        <Modal title="Editar movimiento" onClose={() => setEditing(null)}>
+          <TransactionForm initial={editing} onSubmit={save} onCancel={() => setEditing(null)} />
+        </Modal>
+      )}
+    </>
+  );
+}
+
+export default function Transactions() {
+  const recurring = useLocation().pathname.endsWith('/fijos');
+  const [adding, setAdding] = useState(false);
+  const [version, setVersion] = useState(0);
+
+  const add = async (payload, repeat) => {
+    await saveNewTransaction(payload, repeat);
+    setAdding(false);
+    setVersion((v) => v + 1);
   };
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold text-slate-900">Movimientos</h1>
-          <p className="text-sm text-slate-500">Tus ingresos y egresos, con filtros por tipo, categoría y mes.</p>
-        </div>
-        <button onClick={() => setModal({ editing: null })} className="btn-primary">
-          <Plus className="h-4 w-4" aria-hidden="true" /> Nuevo movimiento
-        </button>
-      </div>
+      <PageHeader title="Movimientos">
+        <button onClick={() => setAdding(true)} className="btn-primary"><Plus className="h-4 w-4" aria-hidden="true" /> {recurring ? 'Nuevo fijo' : 'Nuevo movimiento'}</button>
+      </PageHeader>
 
-      <section className="card grid gap-3 sm:grid-cols-4" aria-label="Filtros">
-        <div>
-          <label htmlFor="f-tipo" className="label">Tipo</label>
-          <select id="f-tipo" className="input" value={filters.tipo} onChange={(e) => setFilter('tipo', e.target.value)}>
-            <option value="">Todos</option>
-            <option value="ingreso">Ingresos</option>
-            <option value="egreso">Egresos</option>
-          </select>
-        </div>
-        <div>
-          <label htmlFor="f-cat" className="label">Categoría</label>
-          <select id="f-cat" className="input" value={filters.categoria} onChange={(e) => setFilter('categoria', e.target.value)}>
-            <option value="">Todas</option>
-            {TODAS_LAS_CATEGORIAS.map((c) => <option key={c}>{c}</option>)}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="f-mes" className="label">Mes</label>
-          <input id="f-mes" type="month" className="input" value={filters.mes} onChange={(e) => setFilter('mes', e.target.value)} />
-        </div>
-        <div className="flex items-end">
-          <button onClick={() => setFilters({ tipo: '', categoria: '', mes: '' })} disabled={!hasFilters} className="btn-ghost w-full">Limpiar filtros</button>
-        </div>
-      </section>
+      <nav className="flex gap-6 border-b border-line" aria-label="Movimientos">
+        <NavLink to="/movimientos" end className={tabClass}>Todos</NavLink>
+        <NavLink to="/movimientos/fijos" className={tabClass}>Fijos de cada mes</NavLink>
+      </nav>
 
-      <section className="grid grid-cols-3 gap-3 text-center sm:gap-4" aria-label="Totales del filtro">
-        <div className="card !p-4"><p className="text-xs font-semibold text-slate-500">Ingresos</p><p className="mt-1 text-sm font-extrabold text-emerald-600 sm:text-lg">{formatMoney(resumen.ingresos)}</p></div>
-        <div className="card !p-4"><p className="text-xs font-semibold text-slate-500">Egresos</p><p className="mt-1 text-sm font-extrabold text-rose-600 sm:text-lg">{formatMoney(resumen.egresos)}</p></div>
-        <div className="card !p-4"><p className="text-xs font-semibold text-slate-500">Balance</p><p className="mt-1 text-sm font-extrabold text-indigo-700 sm:text-lg">{formatMoney(resumen.balance)}</p></div>
-      </section>
+      {recurring ? <RecurringList version={version} /> : <TransactionList version={version} />}
 
-      <ErrorAlert message={error} onRetry={load} />
-
-      <section className="card !p-0 overflow-hidden">
-        {loading ? (
-          <Spinner label="Cargando movimientos…" />
-        ) : items.length === 0 ? (
-          <EmptyState
-            icon={ArrowLeftRight}
-            title={hasFilters ? 'Ningún movimiento coincide con los filtros' : 'Aún no registras movimientos'}
-            text={hasFilters ? 'Prueba con otro tipo, categoría o mes.' : 'Agrega tu primer ingreso o egreso para empezar.'}
-            action={!hasFilters && <button onClick={() => setModal({ editing: null })} className="btn-primary">Nuevo movimiento</button>}
-          />
-        ) : (
-          <ul className="divide-y divide-slate-100">
-            {items.map((t) => (
-              <li key={t._id} className="flex items-center gap-3 px-4 py-3 sm:px-5">
-                <span className={`h-9 w-1.5 shrink-0 rounded-full ${t.tipo === 'ingreso' ? 'bg-emerald-500' : 'bg-rose-500'}`} aria-hidden="true" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold text-slate-800">{t.descripcion || t.categoria}</p>
-                  <p className="text-xs text-slate-500">{t.categoria} · {formatDate(t.fecha)}{t.meta ? ' · Ahorro' : ''}</p>
-                </div>
-                <span className={`shrink-0 text-sm font-extrabold ${t.tipo === 'ingreso' ? 'text-emerald-600' : 'text-rose-600'}`}>
-                  {t.tipo === 'ingreso' ? '+' : '−'}{formatMoney(t.monto)}
-                </span>
-                <div className="flex shrink-0 gap-1">
-                  <button onClick={() => setModal({ editing: t })} aria-label="Editar movimiento" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><Pencil className="h-4 w-4" /></button>
-                  <button onClick={() => remove(t)} aria-label="Eliminar movimiento" className="rounded-lg p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-600"><Trash2 className="h-4 w-4" /></button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {modal && (
-        <Modal title={modal.editing ? 'Editar movimiento' : 'Nuevo movimiento'} onClose={() => setModal(null)}>
-          <TransactionForm initial={modal.editing} onSubmit={save} onCancel={() => setModal(null)} />
+      {adding && (
+        <Modal title={recurring ? 'Nuevo movimiento fijo' : 'Nuevo movimiento'} onClose={() => setAdding(false)}>
+          <TransactionForm recurring={recurring} onSubmit={add} onCancel={() => setAdding(false)} />
         </Modal>
       )}
     </div>

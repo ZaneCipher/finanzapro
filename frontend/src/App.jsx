@@ -6,6 +6,8 @@ import Register from './pages/Register.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Transactions from './pages/Transactions.jsx';
 import Goals from './pages/Goals.jsx';
+import Budgets from './pages/Budgets.jsx';
+import Account from './pages/Account.jsx';
 import { useAuth } from './context/AuthContext.jsx';
 
 function PublicOnly({ children }) {
@@ -22,7 +24,10 @@ export default function App() {
       <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/movimientos" element={<Transactions />} />
+        <Route path="/movimientos/fijos" element={<Transactions />} />
+        <Route path="/presupuestos" element={<Budgets />} />
         <Route path="/metas" element={<Goals />} />
+        <Route path="/cuenta" element={<Account />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

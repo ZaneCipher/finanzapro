@@ -1,133 +1,164 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDownCircle, ArrowUpCircle, PiggyBank, Wallet, Receipt, Target } from 'lucide-react';
-import api, { getErrorMessage } from '../services/api.js';
+import { AlertTriangle, Plus, Receipt, Target } from 'lucide-react';
+import api from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
-import { currentMonthInput, formatDate, formatMoney, monthLabel } from '../utils/format.js';
+import useLoad from '../hooks/useLoad.js';
+import { currentMonthInput, formatDate, formatMoney, monthName, shiftMonth } from '../utils/format.js';
 import { GOAL_COLORS, GOAL_ICONS } from '../utils/constants.js';
-import KpiCard from '../components/KpiCard.jsx';
+import { saveNewTransaction } from '../services/transactions.js';
+import PageHeader from '../components/PageHeader.jsx';
+import MonthPicker from '../components/MonthPicker.jsx';
+import EvolutionChart from '../components/EvolutionChart.jsx';
 import CategoryBars from '../components/CategoryBars.jsx';
 import ProgressBar from '../components/ProgressBar.jsx';
+import TransactionRow from '../components/TransactionRow.jsx';
+import TransactionForm from '../components/TransactionForm.jsx';
+import Modal from '../components/Modal.jsx';
 import Spinner from '../components/Spinner.jsx';
 import ErrorAlert from '../components/ErrorAlert.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 
+function comparacion(actual, anterior, mesAnterior) {
+  if (!anterior) return null;
+  const cambio = Math.round(((actual - anterior) / anterior) * 100);
+  if (cambio === 0) return `Igual que en ${mesAnterior}`;
+  return `${Math.abs(cambio)}% ${cambio > 0 ? 'más' : 'menos'} que en ${mesAnterior}`;
+}
+
+function Stat({ label, value, hint }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-4 border-white/15 sm:block sm:border-l sm:pl-5">
+      <dt className="text-sm text-brand-soft">{label}</dt>
+      <dd className="font-bold sm:mt-1 sm:text-lg">{value}</dd>
+      {hint && <dd className="w-full text-xs text-brand-soft sm:mt-0.5">{hint}</dd>}
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const { user } = useAuth();
   const [month, setMonth] = useState(currentMonthInput());
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const [anio, mes] = month.split('-');
-      const res = await api.get('/dashboard', { params: { anio, mes } });
-      setData(res.data);
-    } catch (err) {
-      setError(getErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
+  const [adding, setAdding] = useState(false);
+  const fetcher = useCallback(() => {
+    const [anio, mes] = month.split('-');
+    return api.get('/dashboard', { params: { anio, mes } });
   }, [month]);
+  const { data, loading, error, load } = useLoad(fetcher);
 
-  useEffect(() => { load(); }, [load]);
+  const add = async (payload, repeat) => {
+    await saveNewTransaction(payload, repeat);
+    setAdding(false);
+    await load();
+  };
 
-  const totalGastos = data?.kpis.gastosMes || 0;
+  const mes = monthName(month);
+  const kpis = data?.kpis;
+  const sinHistorial = data && data.evolucion.every((m) => !m.ingresos && !m.gastos);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold text-slate-900">Hola, {user?.nombre?.split(' ')[0]}</h1>
-          <p className="text-sm capitalize text-slate-500">Resumen de {monthLabel(month)}</p>
-        </div>
-        <div>
-          <label htmlFor="mes" className="sr-only">Mes a consultar</label>
-          <input id="mes" type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} className="input !w-auto" />
-        </div>
-      </div>
+      <PageHeader title={`Hola, ${user?.nombre?.split(' ')[0]}`} subtitle="Así va tu dinero.">
+        <MonthPicker value={month} onChange={setMonth} />
+        <button onClick={() => setAdding(true)} aria-label="Nuevo movimiento" className="btn-primary"><Plus className="h-4 w-4" aria-hidden="true" /> Nuevo<span className="-ml-1 hidden sm:inline">movimiento</span></button>
+      </PageHeader>
 
       <ErrorAlert message={error} onRetry={load} />
       {loading && !data && <Spinner label="Calculando tu resumen…" />}
 
       {data && (
-        <div className={loading ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
-          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Indicadores">
-            <KpiCard highlight label="Balance total" value={formatMoney(data.kpis.balanceTotal)} icon={Wallet} hint="Ingresos menos egresos, de todo el historial" />
-            <KpiCard label="Ingresos del mes" value={formatMoney(data.kpis.ingresosMes)} icon={ArrowUpCircle} tone="emerald" />
-            <KpiCard label="Gastos del mes" value={formatMoney(data.kpis.gastosMes)} icon={ArrowDownCircle} tone="rose" />
-            <KpiCard label="Total ahorrado" value={formatMoney(data.kpis.totalAhorrado)} icon={PiggyBank} tone="amber" hint={`En ${data.totalMetas} ${data.totalMetas === 1 ? 'meta' : 'metas'}`} />
+        <div className={`space-y-6 transition-opacity ${loading ? 'opacity-60' : ''}`}>
+          <section className="grid grid-cols-1 gap-6 rounded-2xl bg-brand p-6 text-on-brand sm:p-8 xl:grid-cols-[1fr_1.5fr] xl:items-center" aria-label="Indicadores">
+            <div>
+              <p className="text-sm text-brand-soft">Balance total</p>
+              <p className="mt-1 break-words text-4xl font-extrabold tracking-tight sm:text-5xl">{formatMoney(kpis.balanceTotal)}</p>
+            </div>
+            <dl className="grid grid-cols-1 gap-3 border-t border-white/15 pt-5 sm:grid-cols-3 sm:gap-5 sm:border-0 sm:pt-0">
+              <Stat label={`Ingresos de ${mes}`} value={formatMoney(kpis.ingresosMes)} />
+              <Stat label={`Gastos de ${mes}`} value={formatMoney(kpis.gastosMes)} hint={comparacion(kpis.gastosMes, kpis.gastosMesAnterior, monthName(shiftMonth(month, -1)))} />
+              <Stat label="Ahorrado en metas" value={formatMoney(kpis.totalAhorrado)} hint={`${data.totalMetas} ${data.totalMetas === 1 ? 'meta' : 'metas'}`} />
+            </dl>
           </section>
 
-          <div className="mt-6 grid gap-6 lg:grid-cols-5">
+          {data.avisos.length > 0 && (
+            <ul className="space-y-2" aria-label="Avisos de presupuesto">
+              {data.avisos.map((a) => (
+                <li key={a.categoria} className={`flex items-start gap-3 rounded-xl px-4 py-3 text-sm ${a.estado === 'superado' ? 'bg-bad-soft text-bad' : 'bg-warn-soft text-warn'}`}>
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <p className="flex-1">
+                    <strong>{a.categoria}:</strong>{' '}
+                    {a.estado === 'superado'
+                      ? `te pasaste ${formatMoney(a.gastado - a.limite)} de tu presupuesto.`
+                      : `te quedan ${formatMoney(a.limite - a.gastado)} de tu presupuesto.`}
+                  </p>
+                  <Link to="/presupuestos" className="font-bold underline underline-offset-4">Ver</Link>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
             <section className="card lg:col-span-3">
-              <h2 className="text-lg font-extrabold text-slate-900">Gastos por categoría</h2>
-              <p className="mb-5 text-sm text-slate-500">Cómo se reparte tu gasto de {formatMoney(totalGastos)} este mes.</p>
-              {data.gastosPorCategoria.length ? (
-                <CategoryBars items={data.gastosPorCategoria} />
-              ) : (
-                <EmptyState icon={Receipt} title="Sin gastos en este mes" text="Registra un egreso para ver cómo se distribuye por categoría."
-                  action={<Link to="/movimientos" className="btn-primary">Registrar movimiento</Link>} />
-              )}
+              <h2 className="card-title mb-4">Últimos seis meses</h2>
+              {sinHistorial ? (
+                <EmptyState icon={Receipt} title="Todavía no hay movimientos" text="Registra tu primer ingreso o gasto y aquí verás cómo cambia mes a mes."
+                  action={<button onClick={() => setAdding(true)} className="btn-primary">Nuevo movimiento</button>} />
+              ) : <EvolutionChart items={data.evolucion} />}
             </section>
 
             <section className="card lg:col-span-2">
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-lg font-extrabold text-slate-900">Metas activas</h2>
-                <Link to="/metas" className="text-sm font-bold text-indigo-600 hover:underline">Ver todas</Link>
+              <h2 className="card-title mb-5">Gastos de {mes}</h2>
+              {data.gastosPorCategoria.length ? <CategoryBars items={data.gastosPorCategoria} /> : <p className="py-10 text-center text-sm text-muted">Sin gastos en {mes}.</p>}
+            </section>
+
+            <section className="card lg:col-span-3">
+              <div className="mb-2 flex items-center justify-between">
+                <h2 className="card-title">Últimos movimientos</h2>
+                <Link to="/movimientos" className="link">Ver todos</Link>
+              </div>
+              {data.recientes.length ? (
+                <ul className="divide-y divide-line">
+                  {data.recientes.map((t) => <TransactionRow key={t._id} item={t} detail={`${t.categoria}, ${formatDate(t.fecha)}`} />)}
+                </ul>
+              ) : <p className="py-10 text-center text-sm text-muted">Aquí aparecerán tus movimientos.</p>}
+            </section>
+
+            <section className="card lg:col-span-2">
+              <div className="mb-5 flex items-center justify-between">
+                <h2 className="card-title">Metas</h2>
+                <Link to="/metas" className="link">Ver todas</Link>
               </div>
               {data.metasActivas.length ? (
-                <ul className="space-y-5">
+                <ul className="space-y-6">
                   {data.metasActivas.map((g) => {
                     const Icon = GOAL_ICONS[g.icono] || Target;
                     const color = GOAL_COLORS[g.color] || GOAL_COLORS.emerald;
                     return (
                       <li key={g.id}>
-                        <div className="mb-1.5 flex items-center gap-2.5">
-                          <div className={`rounded-lg p-1.5 ${color.soft}`}><Icon className="h-4 w-4" aria-hidden="true" /></div>
-                          <span className="flex-1 truncate text-sm font-bold text-slate-800">{g.titulo}</span>
-                          <span className="text-sm font-extrabold text-slate-700">{g.progreso}%</span>
+                        <div className="mb-2 flex items-center gap-2.5 text-sm">
+                          <Icon className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+                          <span className="flex-1 truncate font-bold">{g.titulo}</span>
+                          <span className="font-bold">{Math.floor(g.progreso)}%</span>
                         </div>
                         <ProgressBar value={g.progreso} barClass={color.bar} label={`Progreso de ${g.titulo}`} />
-                        <p className="mt-1 text-xs text-slate-500">{formatMoney(g.montoActual)} de {formatMoney(g.montoObjetivo)}</p>
+                        <p className="mt-1.5 text-sm text-muted">{formatMoney(g.montoActual)} de {formatMoney(g.montoObjetivo)}</p>
                       </li>
                     );
                   })}
                 </ul>
               ) : (
-                <EmptyState icon={Target} title="Aún no tienes metas activas" text="Crea una meta y ve cuánto te falta para alcanzarla."
-                  action={<Link to="/metas" className="btn-success">Crear meta</Link>} />
+                <EmptyState icon={Target} title="Sin metas activas" text="Ponte una meta y mira cuánto te falta."
+                  action={<Link to="/metas" className="btn-ghost">Crear meta</Link>} />
               )}
             </section>
           </div>
-
-          <section className="card mt-6">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-lg font-extrabold text-slate-900">Últimos movimientos</h2>
-              <Link to="/movimientos" className="text-sm font-bold text-indigo-600 hover:underline">Ver todos</Link>
-            </div>
-            {data.recientes.length ? (
-              <ul className="divide-y divide-slate-100">
-                {data.recientes.map((t) => (
-                  <li key={t._id} className="flex items-center justify-between gap-3 py-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-slate-800">{t.descripcion || t.categoria}</p>
-                      <p className="text-xs text-slate-500">{t.categoria} · {formatDate(t.fecha)}</p>
-                    </div>
-                    <span className={`shrink-0 text-sm font-extrabold ${t.tipo === 'ingreso' ? 'text-emerald-600' : 'text-rose-600'}`}>
-                      {t.tipo === 'ingreso' ? '+' : '−'}{formatMoney(t.monto)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="py-6 text-center text-sm text-slate-500">Todavía no hay movimientos registrados.</p>
-            )}
-          </section>
         </div>
+      )}
+
+      {adding && (
+        <Modal title="Nuevo movimiento" onClose={() => setAdding(false)}>
+          <TransactionForm onSubmit={add} onCancel={() => setAdding(false)} />
+        </Modal>
       )}
     </div>
   );

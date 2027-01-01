@@ -32,7 +32,7 @@ export default function Register() {
     <AuthShell
       title="Crea tu cuenta"
       subtitle="Empieza a registrar tus movimientos y metas."
-      footer={<>¿Ya tienes cuenta? <Link to="/login" className="font-bold text-indigo-600 hover:underline">Inicia sesión</Link></>}
+      footer={<>¿Ya tienes cuenta? <Link to="/login" className="link">Inicia sesión</Link></>}
     >
       <form onSubmit={submit} className="space-y-4">
         <div>

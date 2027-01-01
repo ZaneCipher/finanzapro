@@ -1,34 +1,35 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
+// <dialog> nativo: atrapa el foco, lo devuelve al cerrar y se cierra con Escape
 export default function Modal({ title, onClose, children }) {
+  const ref = useRef(null);
+
   useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose();
-    document.addEventListener('keydown', onKey);
+    const dialog = ref.current;
+    if (!dialog.open) dialog.showModal();
     document.body.style.overflow = 'hidden';
     return () => {
-      document.removeEventListener('keydown', onKey);
+      dialog.close();
       document.body.style.overflow = '';
     };
-  }, [onClose]);
+  }, []);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4" onMouseDown={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        onMouseDown={(e) => e.stopPropagation()}
-        className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-white p-6 shadow-xl sm:max-w-md sm:rounded-2xl"
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-extrabold text-slate-900">{title}</h2>
-          <button onClick={onClose} aria-label="Cerrar" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100">
-            <X className="h-5 w-5" />
-          </button>
+    <dialog
+      ref={ref}
+      aria-label={title}
+      onCancel={(e) => { e.preventDefault(); onClose(); }}
+      onMouseDown={(e) => e.target === ref.current && onClose()}
+      className="m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-2xl bg-surface p-0 text-ink shadow-xl backdrop:bg-black/55 sm:m-auto sm:max-w-md sm:rounded-2xl"
+    >
+      <div className="p-6">
+        <div className="mb-5 flex items-center justify-between">
+          <h2 className="text-lg font-extrabold">{title}</h2>
+          <button onClick={onClose} aria-label="Cerrar" className="btn-icon -mr-2"><X className="h-5 w-5" /></button>
         </div>
         {children}
       </div>
-    </div>
+    </dialog>
   );
 }

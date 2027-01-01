@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import { formatMoney } from '../utils/format.js';
+import { formatMoney, todayInput } from '../utils/format.js';
 import { getErrorMessage } from '../services/api.js';
 import ErrorAlert from './ErrorAlert.jsx';
 
@@ -18,7 +18,7 @@ export default function ContributeForm({ goal, onSubmit, onCancel }) {
     if (!(value > 0)) return setError('El monto del abono debe ser mayor a 0.');
     setSaving(true);
     try {
-      await onSubmit({ monto: value, registrarMovimiento: registrar });
+      await onSubmit({ monto: value, registrarMovimiento: registrar, fecha: todayInput() });
     } catch (err) {
       setError(getErrorMessage(err));
       setSaving(false);

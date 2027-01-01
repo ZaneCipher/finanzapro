@@ -41,21 +41,25 @@ export default function TransactionForm({ initial, onSubmit, onCancel }) {
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1" role="group" aria-label="Tipo de movimiento">
-        {['egreso', 'ingreso'].map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setTipo(t)}
-            aria-pressed={form.tipo === t}
-            className={`rounded-lg py-2 text-sm font-bold transition-colors ${
-              form.tipo === t ? (t === 'ingreso' ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white') : 'text-slate-600 hover:bg-white'
-            }`}
-          >
-            {t === 'ingreso' ? 'Ingreso' : 'Egreso'}
-          </button>
-        ))}
-      </div>
+      {initial?.meta ? (
+        <p className="rounded-xl bg-slate-100 px-3 py-2 text-sm text-slate-600">Es un abono a una meta. Si cambias el monto, también cambia lo ahorrado en ella.</p>
+      ) : (
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1" role="group" aria-label="Tipo de movimiento">
+          {['egreso', 'ingreso'].map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setTipo(t)}
+              aria-pressed={form.tipo === t}
+              className={`rounded-lg py-2 text-sm font-bold transition-colors ${
+                form.tipo === t ? (t === 'ingreso' ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white') : 'text-slate-600 hover:bg-white'
+              }`}
+            >
+              {t === 'ingreso' ? 'Ingreso' : 'Egreso'}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-3">
         <div>

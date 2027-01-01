@@ -48,7 +48,8 @@ export default function Transactions() {
   };
 
   const remove = async (tx) => {
-    if (!window.confirm(`¿Eliminar este movimiento de ${formatMoney(tx.monto)}?`)) return;
+    const aviso = tx.meta ? ' También se restará de lo ahorrado en la meta.' : '';
+    if (!window.confirm(`¿Eliminar este movimiento de ${formatMoney(tx.monto)}?${aviso}`)) return;
     try {
       await api.delete(`/transactions/${tx._id}`);
       await load();

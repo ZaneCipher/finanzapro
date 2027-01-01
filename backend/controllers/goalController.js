@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Goal = require('../models/Goal');
 const Transaction = require('../models/Transaction');
 const asyncHandler = require('../middleware/asyncHandler');
@@ -46,28 +47,37 @@ exports.remove = asyncHandler(async (req, res) => {
   res.json({ message: 'Meta eliminada' });
 });
 
-// Abonar a la meta: incrementa montoActual y, opcionalmente, registra un egreso de ahorro
+const hoyUTC = () => new Date(new Date().toISOString().slice(0, 10));
+
+// Abonar a la meta: aumenta montoActual y, opcionalmente, registra un egreso de ahorro.
+// Las dos cosas se guardan juntas o no se guarda ninguna.
 exports.contribute = asyncHandler(async (req, res) => {
   const monto = Number(req.body.monto);
   if (!Number.isFinite(monto) || monto <= 0) {
     res.status(400);
     throw new Error('El monto del abono debe ser mayor a 0');
   }
-  const goal = await findOwned(req, res);
-  goal.montoActual = Math.round((goal.montoActual + monto) * 100) / 100;
-  await goal.save();
+  const usuario = req.user._id;
 
-  let transaccion = null;
-  if (req.body.registrarMovimiento) {
-    transaccion = await Transaction.create({
-      usuario: req.user._id,
+  const resultado = await mongoose.connection.transaction(async (session) => {
+    const meta = await Goal.ajustarAhorro(req.params.id, usuario, monto, session);
+    if (!meta) {
+      res.status(404);
+      throw new Error('Meta no encontrada');
+    }
+    if (!req.body.registrarMovimiento) return { meta, transaccion: null };
+
+    const transaccion = new Transaction({
+      usuario,
       tipo: 'egreso',
       monto,
       categoria: 'Otros',
-      descripcion: `Abono a meta: ${goal.titulo}`,
-      fecha: new Date(),
-      meta: goal._id,
+      descripcion: `Abono a meta: ${meta.titulo}`,
+      fecha: req.body.fecha || hoyUTC(),
+      meta: meta._id,
     });
-  }
-  res.json({ meta: goal, transaccion });
+    await transaccion.save({ session });
+    return { meta, transaccion };
+  });
+  res.json(resultado);
 });

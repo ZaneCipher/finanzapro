@@ -1,3 +1,5 @@
+const mongoose = require('mongoose');
+const Goal = require('../models/Goal');
 const Transaction = require('../models/Transaction');
 const asyncHandler = require('../middleware/asyncHandler');
 
@@ -43,22 +45,40 @@ exports.create = asyncHandler(async (req, res) => {
   res.status(201).json(tx);
 });
 
+// Si el movimiento es un abono, editarlo o borrarlo también corrige lo ahorrado en la meta.
+// Si la meta ya se eliminó, no hay nada que corregir.
 exports.update = asyncHandler(async (req, res) => {
-  const tx = await Transaction.findOne({ _id: req.params.id, usuario: req.user._id });
-  if (!tx) {
-    res.status(404);
-    throw new Error('Movimiento no encontrado');
-  }
-  tx.set(pick(req.body));
-  await tx.save();
+  const usuario = req.user._id;
+  const tx = await mongoose.connection.transaction(async (session) => {
+    const doc = await Transaction.findOne({ _id: req.params.id, usuario }).session(session);
+    if (!doc) {
+      res.status(404);
+      throw new Error('Movimiento no encontrado');
+    }
+    const montoAnterior = doc.monto;
+    doc.set(pick(req.body));
+    if (doc.meta && doc.tipo !== 'egreso') {
+      res.status(400);
+      throw new Error('Un abono a una meta no se puede convertir en ingreso');
+    }
+    await doc.save({ session });
+    if (doc.meta && doc.monto !== montoAnterior) {
+      await Goal.ajustarAhorro(doc.meta, usuario, doc.monto - montoAnterior, session);
+    }
+    return doc;
+  });
   res.json(tx);
 });
 
 exports.remove = asyncHandler(async (req, res) => {
-  const tx = await Transaction.findOneAndDelete({ _id: req.params.id, usuario: req.user._id });
-  if (!tx) {
-    res.status(404);
-    throw new Error('Movimiento no encontrado');
-  }
+  const usuario = req.user._id;
+  await mongoose.connection.transaction(async (session) => {
+    const tx = await Transaction.findOneAndDelete({ _id: req.params.id, usuario }, { session });
+    if (!tx) {
+      res.status(404);
+      throw new Error('Movimiento no encontrado');
+    }
+    if (tx.meta) await Goal.ajustarAhorro(tx.meta, usuario, -tx.monto, session);
+  });
   res.json({ message: 'Movimiento eliminado' });
 });

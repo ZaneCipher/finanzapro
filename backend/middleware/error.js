@@ -17,6 +17,9 @@ const errorHandler = (err, req, res, next) => {
   } else if (err.code === 11000) {
     status = 409;
     message = 'Ya existe un registro con esos datos';
+  } else if (err.name === 'VersionError') {
+    status = 409;
+    message = 'Se guardó otro cambio al mismo tiempo. Inténtalo de nuevo';
   } else if (err.type === 'entity.parse.failed') {
     status = 400;
     message = 'El cuerpo de la solicitud no es un JSON válido';

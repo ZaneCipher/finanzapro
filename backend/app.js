@@ -22,6 +22,7 @@ app.use('/api/transactions', require('./routes/transactionRoutes'));
 app.use('/api/goals', require('./routes/goalRoutes'));
 app.use('/api/budgets', require('./routes/budgetRoutes'));
 app.use('/api/recurring', require('./routes/recurringRoutes'));
+app.use('/api/savings', require('./routes/savingRoutes'));
 app.use('/api/dashboard', require('./routes/dashboardRoutes'));
 
 // En el arranque local, la API también entrega la interfaz ya compilada

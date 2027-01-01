@@ -65,11 +65,12 @@ function prepararPrograma() {
   siCambio(en('backend/node_modules/.finanzapro'), [en('backend/package-lock.json')], 'Instalando el servidor…', () =>
     npm('backend', instalar, { MONGOMS_DISABLE_POSTINSTALL: '1' }));
 
+  siCambio(en('frontend/node_modules/.finanzapro'), [en('frontend/package-lock.json')], 'Instalando la interfaz…', () =>
+    npm('frontend', [...instalar, '--omit=dev']));
+
   const web = ['src', 'index.html', 'package-lock.json', 'vite.config.js', 'tailwind.config.js', 'postcss.config.js'];
-  siCambio(en('frontend/dist/.finanzapro'), web.map((f) => en('frontend', f)), 'Preparando la interfaz…', () => {
-    npm('frontend', [...instalar, '--omit=dev']);
-    npm('frontend', ['run', 'build'], { VITE_API_URL: '/api' });
-  });
+  siCambio(en('frontend/dist/.finanzapro'), web.map((f) => en('frontend', f)), 'Preparando la interfaz…', () =>
+    npm('frontend', ['run', 'build'], { VITE_API_URL: '/api' }));
 }
 
 // La clave que firma las sesiones se crea una vez y se queda en esta computadora

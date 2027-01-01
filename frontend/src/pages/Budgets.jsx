@@ -4,7 +4,7 @@ import api from '../services/api.js';
 import useLoad from '../hooks/useLoad.js';
 import { amountText, parseAmount } from '../utils/amount.js';
 import useSubmit from '../hooks/useSubmit.js';
-import { CATEGORY_ICONS } from '../utils/constants.js';
+import { categoryIcon } from '../utils/constants.js';
 import { currentMonthInput, formatMoney } from '../utils/format.js';
 import PageHeader from '../components/PageHeader.jsx';
 import MonthPicker from '../components/MonthPicker.jsx';
@@ -70,7 +70,7 @@ export default function Budgets() {
           )}
           <ul className="divide-y divide-line">
             {data.presupuestos.map((p) => {
-              const Icon = CATEGORY_ICONS[p.categoria];
+              const Icon = categoryIcon(p.categoria);
               const estado = ESTADOS[p.estado];
               return (
                 <li key={p.categoria} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 py-4 md:grid-cols-[11rem_1fr_9rem]">
@@ -82,7 +82,7 @@ export default function Budgets() {
                     </p>
                     {estado && <div className="mt-2"><ProgressBar value={p.porcentaje} barClass={estado.bar} label={`${p.categoria}: ${p.porcentaje}% del presupuesto`} /></div>}
                   </div>
-                  <button onClick={() => setEditing(p)} aria-label={`${p.limite ? 'Cambiar' : 'Poner'} límite de ${p.categoria}`} className="link justify-self-end">{p.limite ? 'Cambiar' : 'Poner límite'}</button>
+                  <button onClick={() => setEditing(p)} aria-label={`${p.limite ? 'Cambiar' : 'Poner'} límite de ${p.categoria}`} className="link-btn justify-self-end">{p.limite ? 'Cambiar' : 'Poner límite'}</button>
                 </li>
               );
             })}

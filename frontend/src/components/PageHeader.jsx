@@ -1,4 +1,9 @@
-export default function PageHeader({ title, subtitle, children }) {
+import { useEffect } from 'react';
+
+// tab: título de la pestaña del navegador, si no es el mismo de la página
+export default function PageHeader({ title, tab = title, subtitle, children }) {
+  useEffect(() => { document.title = `${tab} · FinanzaPro`; }, [tab]);
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
       <div>

@@ -1,8 +1,8 @@
-import { CATEGORY_ICONS } from '../utils/constants.js';
+import { categoryIcon } from '../utils/constants.js';
 import { formatMoney } from '../utils/format.js';
 
 export default function TransactionRow({ item, detail, muted = false, children }) {
-  const Icon = CATEGORY_ICONS[item.categoria] || CATEGORY_ICONS.Otros;
+  const Icon = categoryIcon(item.categoria);
   const income = item.tipo === 'ingreso';
   return (
     <li className="flex items-center gap-3 py-3">

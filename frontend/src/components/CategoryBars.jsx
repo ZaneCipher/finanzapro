@@ -1,4 +1,4 @@
-import { CATEGORY_ICONS } from '../utils/constants.js';
+import { categoryIcon } from '../utils/constants.js';
 import { formatMoney } from '../utils/format.js';
 
 export default function CategoryBars({ items }) {
@@ -6,7 +6,7 @@ export default function CategoryBars({ items }) {
   return (
     <ul className="space-y-4">
       {items.map((it) => {
-        const Icon = CATEGORY_ICONS[it.categoria] || CATEGORY_ICONS.Otros;
+        const Icon = categoryIcon(it.categoria);
         return (
           <li key={it.categoria}>
             <div className="flex items-center justify-between gap-3 text-sm">

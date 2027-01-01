@@ -5,7 +5,8 @@ import api, { getErrorMessage } from '../services/api.js';
 import { downloadCsv, saveNewTransaction } from '../services/transactions.js';
 import useLoad from '../hooks/useLoad.js';
 import { formatDay, formatMoney } from '../utils/format.js';
-import { TODAS_LAS_CATEGORIAS } from '../utils/constants.js';
+import { useAuth } from '../context/AuthContext.jsx';
+import useDelete from '../hooks/useDelete.js';
 import PageHeader from '../components/PageHeader.jsx';
 import Tabs from '../components/Tabs.jsx';
 import MonthPicker from '../components/MonthPicker.jsx';
@@ -23,6 +24,8 @@ function TransactionList({ version }) {
   const [filters, setFilters] = useState(SIN_FILTROS);
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState(null);
+  const { user } = useAuth();
+  const categorias = [...new Set([...user.categorias.egreso.slice(0, -1), ...user.categorias.ingreso])];
 
   // Espera a que se deje de escribir antes de buscar
   useEffect(() => {
@@ -53,11 +56,8 @@ function TransactionList({ version }) {
     await load();
   };
 
-  const remove = (tx) => {
-    const aviso = tx.meta ? ' También se restará de lo ahorrado en la meta.' : '';
-    if (!window.confirm(`¿Eliminar este movimiento de ${formatMoney(tx.monto)}?${aviso}`)) return;
-    attempt(async () => { await api.delete(`/transactions/${tx._id}`); await load(); });
-  };
+  const erase = useDelete(load);
+  const remove = (tx) => erase(`/transactions/${tx._id}`, tx.meta ? 'Abono eliminado. También se restó de la meta' : 'Movimiento eliminado');
 
   const dias = useMemo(() => {
     const grupos = new Map();
@@ -83,7 +83,7 @@ function TransactionList({ version }) {
         </select>
         <select aria-label="Categoría" className="input" value={filters.categoria} onChange={(e) => setFilter('categoria', e.target.value)}>
           <option value="">Todas las categorías</option>
-          {TODAS_LAS_CATEGORIAS.map((c) => <option key={c}>{c}</option>)}
+          {categorias.map((c) => <option key={c}>{c}</option>)}
         </select>
         <MonthPicker value={filters.mes} onChange={(v) => setFilter('mes', v)} allowAll />
       </section>
@@ -95,14 +95,14 @@ function TransactionList({ version }) {
         <section className={`card transition-opacity ${loading ? 'opacity-60' : ''}`}>
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-line pb-4">
             <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-              {[['Ingresos', data.resumen.ingresos], ['Gastos', data.resumen.egresos], ['Balance', data.resumen.balance]].map(([label, value]) => (
+              {[['Ingresos', data.resumen.ingresos], ['Gastos', data.resumen.egresos], ['Diferencia', data.resumen.balance]].map(([label, value]) => (
                 <div key={label} className="flex gap-2"><dt className="text-muted">{label}</dt><dd className="font-bold">{formatMoney(value)}</dd></div>
               ))}
             </dl>
             <div className="flex gap-4">
-              {hasFilters && <button onClick={clear} className="link">Quitar filtros</button>}
+              {hasFilters && <button onClick={clear} className="link-btn">Quitar filtros</button>}
               {data.cantidad > 0 && (
-                <button onClick={() => attempt(() => downloadCsv(params))} className="link inline-flex items-center gap-1.5"><Download className="h-4 w-4" aria-hidden="true" /> Descargar para Excel</button>
+                <button onClick={() => attempt(() => downloadCsv(params))} className="link-btn"><Download className="h-4 w-4" aria-hidden="true" /> Descargar para Excel</button>
               )}
             </div>
           </div>

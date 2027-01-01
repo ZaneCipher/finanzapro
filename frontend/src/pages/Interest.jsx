@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Landmark, Minus, Pencil, Plus, Trash2 } from 'lucide-react';
-import api, { getErrorMessage } from '../services/api.js';
+import api from '../services/api.js';
+import useDelete from '../hooks/useDelete.js';
 import useLoad from '../hooks/useLoad.js';
 import { formatDate, formatMoney } from '../utils/format.js';
 import PageHeader from '../components/PageHeader.jsx';
@@ -48,13 +49,13 @@ function Movements({ ahorro, onRemove }) {
         })}
         {ahorro.movimientos.length === 0 && <li className="py-8 text-center text-sm text-muted">Sin movimientos.</li>}
       </ul>
-      {ahorro.movimientos.length > VISIBLES && !all && <button onClick={() => setAll(true)} className="link mt-3">Ver los {ahorro.movimientos.length}</button>}
+      {ahorro.movimientos.length > VISIBLES && !all && <button onClick={() => setAll(true)} className="link-btn mt-1">Ver los {ahorro.movimientos.length}</button>}
     </section>
   );
 }
 
 export default function Interest() {
-  const { data, loading, error, load, setError } = useLoad(useCallback(() => api.get('/savings'), []));
+  const { data, loading, error, load } = useLoad(useCallback(() => api.get('/savings'), []));
   const [selected, setSelected] = useState(null);
   const [modal, setModal] = useState(null); // 'nuevo' | 'editar' | 'agregar' | 'quitar'
   const [plans, setPlans] = useState({});
@@ -74,20 +75,12 @@ export default function Interest() {
   const move = async (payload) => { await api.post(`/savings/${ahorro.id}/movimientos`, payload); close(); await load(); };
   // Recuerda el plan sin volver a cargar todo
   const savePlan = useCallback((saved) => setPlans((p) => ({ ...p, [saved.id]: saved.planMensual })), []);
-  const removeMovement = (m) => attempt(`¿Eliminar el movimiento de ${formatMoney(Math.abs(m.monto))}? El valor se recalcula.`, () => api.delete(`/savings/${ahorro.id}/movimientos/${m.id}`));
-  const attempt = async (question, action) => {
-    if (!window.confirm(question)) return;
-    try {
-      await action();
-      await load();
-    } catch (err) {
-      setError(getErrorMessage(err));
-    }
-  };
+  const erase = useDelete(load);
+  const removeMovement = (m) => erase(`/savings/${ahorro.id}/movimientos/${m.id}`, 'Eliminado. El valor se recalculó');
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Ahorro" subtitle="Mira cuánto crece lo que tienes en bancos y aplicaciones.">
+      <PageHeader title="Ahorro" tab="Dinero con interés" subtitle="Mira cuánto crece lo que tienes en bancos y aplicaciones.">
         {ahorros.length > 0 && <button onClick={() => setModal('nuevo')} className="btn-primary"><Plus className="h-4 w-4" aria-hidden="true" /> Otro banco o app</button>}
       </PageHeader>
       <Tabs label="Ahorro" items={AHORRO_TABS} />
@@ -131,7 +124,7 @@ export default function Interest() {
                   </div>
                   <div className="-mr-2 -mt-1 flex">
                     <button onClick={() => setModal('editar')} aria-label={`Editar ${ahorro.nombre}`} className="btn-icon"><Pencil className="h-4 w-4" /></button>
-                    <button onClick={() => attempt(`¿Eliminar "${ahorro.nombre}" y todo su historial?`, () => api.delete(`/savings/${ahorro.id}`))} aria-label={`Eliminar ${ahorro.nombre}`} className="btn-icon hover:!text-bad"><Trash2 className="h-4 w-4" /></button>
+                    <button onClick={() => erase(`/savings/${ahorro.id}`, `${ahorro.nombre} eliminado`)} aria-label={`Eliminar ${ahorro.nombre}`} className="btn-icon hover:!text-bad"><Trash2 className="h-4 w-4" /></button>
                   </div>
                 </div>
                 <p className="mt-5 text-sm text-muted">Hoy tienes</p>

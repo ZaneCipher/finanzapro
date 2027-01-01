@@ -66,10 +66,12 @@
   .btn { @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60; }
   .btn-primary { @apply btn bg-primary text-on-primary hover:bg-primary-strong; }
   .btn-ghost { @apply btn border border-line bg-surface text-ink hover:bg-soft; }
-  .btn-icon { @apply inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-soft hover:text-ink; }
+  .btn-icon { @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-soft hover:text-ink; }
   .card { @apply rounded-2xl border border-line bg-surface p-5 sm:p-6; }
   .card-title { @apply text-base font-bold text-ink; }
   .link { @apply text-sm font-bold text-primary underline-offset-4 hover:underline; }
+  /* Enlace suelto que se toca con el dedo: 44 px de alto sin separar más el diseño */
+  .link-btn { @apply link -mx-2 -my-3 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2; }
 }
 
 @media (prefers-reduced-motion: reduce) {

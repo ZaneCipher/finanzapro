@@ -4,11 +4,11 @@ import { formatMoney } from '../utils/format.js';
 
 // Campo de texto y no type="number": según el idioma del navegador, ese campo borra la coma
 // y convierte 12,50 en 1250. Aquí se acepta coma o punto y se muestra cómo se entendió.
-export default function AmountInput({ id, value, onChange, percent = false, allowZero = false, required = false, className = '', ...props }) {
+export default function AmountInput({ id, value, onChange, percent = false, allowZero = false, negative = false, required = false, className = '', ...props }) {
   const ref = useRef(null);
-  const options = percent ? { decimals: 4, grouping: false } : undefined;
+  const options = percent ? { decimals: 4, grouping: false } : { negative };
   const amount = parseAmount(value, options);
-  const tooLow = amount !== null && !allowZero && amount <= 0;
+  const tooLow = amount !== null && !allowZero && !negative && amount <= 0;
   const invalid = Number.isNaN(amount) || tooLow;
 
   useEffect(() => {
@@ -26,7 +26,8 @@ export default function AmountInput({ id, value, onChange, percent = false, allo
           ref={ref}
           id={id}
           type="text"
-          inputMode="decimal"
+          // El teclado decimal del celular no trae el signo menos
+          inputMode={negative ? undefined : 'decimal'}
           autoComplete="off"
           required={required}
           value={value}

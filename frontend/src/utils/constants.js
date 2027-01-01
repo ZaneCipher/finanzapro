@@ -3,11 +3,7 @@ import {
   Utensils, Bus, Clapperboard, Briefcase, TrendingUp, Tag,
 } from 'lucide-react';
 
-export const CATEGORIAS_EGRESO = ['Alimentación', 'Transporte', 'Vivienda', 'Salud', 'Educación', 'Ocio', 'Otros'];
-export const CATEGORIAS_INGRESO = ['Salario', 'Inversiones', 'Otros'];
-export const TODAS_LAS_CATEGORIAS = ['Alimentación', 'Transporte', 'Vivienda', 'Salud', 'Educación', 'Ocio', 'Salario', 'Inversiones', 'Otros'];
-
-export const CATEGORY_ICONS = {
+const CATEGORY_ICONS = {
   Alimentación: Utensils,
   Transporte: Bus,
   Vivienda: Home,
@@ -18,6 +14,9 @@ export const CATEGORY_ICONS = {
   Inversiones: TrendingUp,
   Otros: Tag,
 };
+
+// Las categorías creadas por la persona usan la etiqueta
+export const categoryIcon = (categoria) => CATEGORY_ICONS[categoria] || Tag;
 
 export const GOAL_ICONS = { Target, Plane, Home, Car, GraduationCap, Laptop, HeartPulse, Gift, Umbrella, PiggyBank };
 

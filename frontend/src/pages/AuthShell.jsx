@@ -1,6 +1,9 @@
+import { useEffect } from 'react';
 import Logo from '../components/Logo.jsx';
 
 export default function AuthShell({ title, subtitle, children, footer }) {
+  useEffect(() => { document.title = `${title} · FinanzaPro`; }, [title]);
+
   return (
     <div className="grid min-h-screen lg:grid-cols-[1fr_1.1fr]">
       <aside className="flex flex-col justify-between gap-16 bg-brand px-6 py-6 text-on-brand lg:p-12">

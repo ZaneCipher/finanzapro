@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CATEGORIAS_EGRESO, CATEGORIAS_INGRESO } from '../utils/constants.js';
+import { useAuth } from '../context/AuthContext.jsx';
 import { todayInput, toInputDate } from '../utils/format.js';
 import { amountText, parseAmount } from '../utils/amount.js';
 import useSubmit from '../hooks/useSubmit.js';
@@ -10,6 +10,7 @@ import FormActions from './FormActions.jsx';
 
 // Sirve para movimientos normales y fijos. onSubmit recibe los datos y si se repite cada mes.
 export default function TransactionForm({ initial, recurring = false, onSubmit, onCancel }) {
+  const { categorias: porTipo } = useAuth().user;
   const [form, setForm] = useState({
     tipo: initial?.tipo || 'egreso',
     monto: amountText(initial?.monto),
@@ -20,10 +21,10 @@ export default function TransactionForm({ initial, recurring = false, onSubmit, 
   const [repeat, setRepeat] = useState(recurring);
   const { saving, error, submit } = useSubmit(() => onSubmit({ ...form, monto: parseAmount(form.monto) }, repeat));
 
-  const categorias = form.tipo === 'ingreso' ? CATEGORIAS_INGRESO : CATEGORIAS_EGRESO;
+  const categorias = porTipo[form.tipo];
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const setTipo = (tipo) => {
-    const lista = tipo === 'ingreso' ? CATEGORIAS_INGRESO : CATEGORIAS_EGRESO;
+    const lista = porTipo[tipo];
     setForm((f) => ({ ...f, tipo, categoria: lista.includes(f.categoria) ? f.categoria : lista[0] }));
   };
 
@@ -49,7 +50,8 @@ export default function TransactionForm({ initial, recurring = false, onSubmit, 
       <div>
         <label htmlFor="categoria" className="label">Categoría</label>
         <select id="categoria" className="input" value={form.categoria} onChange={(e) => set('categoria', e.target.value)}>
-          {categorias.map((c) => <option key={c}>{c}</option>)}
+          {/* Un ingreso antiguo puede tener una categoría de gasto: se conserva */}
+          {[...new Set([...categorias, form.categoria])].map((c) => <option key={c}>{c}</option>)}
         </select>
       </div>
 

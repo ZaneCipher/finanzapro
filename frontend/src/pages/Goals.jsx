@@ -1,6 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { PiggyBank, Plus } from 'lucide-react';
-import api, { getErrorMessage } from '../services/api.js';
+import api from '../services/api.js';
+import useDelete from '../hooks/useDelete.js';
 import useLoad from '../hooks/useLoad.js';
 import PageHeader from '../components/PageHeader.jsx';
 import Tabs, { AHORRO_TABS } from '../components/Tabs.jsx';
@@ -13,8 +15,13 @@ import ErrorAlert from '../components/ErrorAlert.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 
 export default function Goals() {
-  const [modal, setModal] = useState(null); // { type: 'form' | 'contribute', goal }
-  const { data: goals, loading, error, load, setError } = useLoad(useCallback(() => api.get('/goals'), []));
+  // Desde los primeros pasos se llega con la ventana ya abierta
+  const nueva = Boolean(useLocation().state?.nueva);
+  const navigate = useNavigate();
+  const [modal, setModal] = useState(nueva ? { type: 'form', goal: null } : null);
+  // Se olvida al abrirla, para que no vuelva a salir al recargar la página
+  useEffect(() => { if (nueva) navigate('.', { replace: true, state: null }); }, [nueva, navigate]); // { type: 'form' | 'contribute', goal }
+  const { data: goals, loading, error, load } = useLoad(useCallback(() => api.get('/goals'), []));
   const close = () => setModal(null);
 
   const saveGoal = async (payload) => {
@@ -30,15 +37,8 @@ export default function Goals() {
     await load();
   };
 
-  const remove = async (goal) => {
-    if (!window.confirm(`¿Eliminar la meta "${goal.titulo}"? Los movimientos ya registrados se conservan.`)) return;
-    try {
-      await api.delete(`/goals/${goal.id}`);
-      await load();
-    } catch (err) {
-      setError(getErrorMessage(err));
-    }
-  };
+  const erase = useDelete(load);
+  const remove = (goal) => erase(`/goals/${goal.id}`, 'Meta eliminada. Sus movimientos se conservan');
 
   const grupos = [
     ['En progreso', goals?.filter((g) => g.estado !== 'Completada')],

@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { CalendarClock, Pause, Pencil, Play, Trash2 } from 'lucide-react';
 import api, { getErrorMessage } from '../services/api.js';
 import { toRecurring } from '../services/transactions.js';
+import useDelete from '../hooks/useDelete.js';
 import useLoad from '../hooks/useLoad.js';
 import { formatDate } from '../utils/format.js';
 import Modal from './Modal.jsx';
@@ -24,10 +25,8 @@ export default function RecurringList({ version }) {
     setEditing(null);
     await load();
   };
-  const remove = (item) => {
-    if (!window.confirm(`¿Eliminar "${item.descripcion || item.categoria}"? Los movimientos ya registrados se conservan.`)) return;
-    attempt(() => api.delete(`/recurring/${item._id}`));
-  };
+  const erase = useDelete(load);
+  const remove = (item) => erase(`/recurring/${item._id}`, 'Fijo eliminado. Lo ya registrado se conserva');
 
   return (
     <>

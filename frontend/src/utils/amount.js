@@ -6,9 +6,10 @@ export const decimalSeparator = () =>
 
 // Lee un monto escrito a mano: 12,50 · 12.50 · 1.234,50 · 1,234.50 · Bs 300
 // Devuelve null si está vacío y NaN si no se entiende. Nunca ignora un separador en silencio.
-export function parseAmount(text, { decimals = 2, grouping = true, separator = decimalSeparator() } = {}) {
+export function parseAmount(text, { decimals = 2, grouping = true, negative = false, separator = decimalSeparator() } = {}) {
   const typed = String(text ?? '').replace(/[\s']/g, '');
   if (!typed) return null;
+  if (negative && /^[-−]/.test(typed)) return -parseAmount(typed.slice(1), { decimals, grouping, separator });
   const clean = typed.replace(/^[^\d.,-]+/, '');
   if (!/^[\d.,]*\d$/.test(clean)) return NaN;
 

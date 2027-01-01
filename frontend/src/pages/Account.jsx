@@ -1,9 +1,13 @@
 import { useState } from 'react';
 import { LogOut } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useToast } from '../context/ToastContext.jsx';
 import useSubmit from '../hooks/useSubmit.js';
 import useTheme from '../hooks/useTheme.js';
 import { MONEDAS, formatMoney, getCurrency, setCurrency } from '../utils/format.js';
+import BalanceForm from '../components/BalanceForm.jsx';
+import CategoriesPanel from '../components/CategoriesPanel.jsx';
+import BackupPanel from '../components/BackupPanel.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import Segmented from '../components/Segmented.jsx';
 import FormActions from '../components/FormActions.jsx';
@@ -26,10 +30,10 @@ function Section({ title, text, children }) {
 const Saved = ({ children }) => <p role="status" className="text-sm font-semibold text-good">{children}</p>;
 
 function NameForm() {
-  const { user, updateName } = useAuth();
+  const { user, updateMe } = useAuth();
   const [nombre, setNombre] = useState(user.nombre);
   const [done, setDone] = useState(false);
-  const { saving, error, submit } = useSubmit(async () => { await updateName(nombre); setDone(true); });
+  const { saving, error, submit } = useSubmit(async () => { await updateMe({ nombre }); setDone(true); });
   return (
     <form onSubmit={submit} className="space-y-4">
       <div>
@@ -73,6 +77,7 @@ function PasswordForm() {
 
 export default function Account() {
   const { logout } = useAuth();
+  const notify = useToast();
   const { theme, setTheme } = useTheme();
   const [moneda, setMoneda] = useState(getCurrency());
 
@@ -80,6 +85,11 @@ export default function Account() {
     <div className="space-y-6">
       <PageHeader title="Cuenta" />
       <Section title="Tus datos"><NameForm /></Section>
+      <Section title="Tu dinero" text="Úsalo si el balance no coincide con lo que tienes de verdad. Tus movimientos no cambian.">
+        <BalanceForm label="Ajustar" onSaved={() => notify('Balance ajustado')} />
+      </Section>
+      <Section title="Categorías" text="Crea las que te falten. Aparecen al anotar y en Presupuestos."><CategoriesPanel /></Section>
+      <Section title="Copia de seguridad" text="Guarda todo en un archivo y ponlo en otro lugar, como una memoria USB. Cualquiera que tenga el archivo puede leerlo."><BackupPanel /></Section>
       <Section title="Apariencia" text="Se guarda en este navegador.">
         <div className="space-y-5">
           <div>

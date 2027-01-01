@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import api, { TOKEN_KEY } from '../services/api.js';
 
-const AuthContext = createContext(null);
+export const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -41,8 +41,9 @@ export function AuthProvider({ children }) {
     persist(data);
   }, []);
 
-  const updateName = useCallback(async (nombre) => {
-    const { data } = await api.put('/auth/me', { nombre });
+  // Guarda cambios de la cuenta: nombre o dinero que se tiene ahora
+  const updateMe = useCallback(async (changes) => {
+    const { data } = await api.put('/auth/me', changes);
     setUser(data.user);
   }, []);
 
@@ -56,7 +57,7 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
-  const value = useMemo(() => ({ user, loading, login, register, updateName, changePassword, logout }), [user, loading, login, register, updateName, changePassword, logout]);
+  const value = useMemo(() => ({ user, loading, login, register, updateMe, setUser, changePassword, logout }), [user, loading, login, register, updateMe, setUser, changePassword, logout]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

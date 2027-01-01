@@ -4,6 +4,7 @@ const asyncHandler = require('../middleware/asyncHandler');
 const { netoDe } = require('../services/balance');
 const { registrarPendientes } = require('../services/fijos');
 const { redondear } = require('../utils/interes');
+const { precioValido } = require('../services/ahorros');
 const fallo = require('../utils/errores');
 
 const signToken = (id) =>
@@ -53,13 +54,17 @@ exports.me = asyncHandler(async (req, res) => {
 });
 
 exports.updateMe = asyncHandler(async (req, res) => {
-  const { nombre, balanceActual } = req.body;
+  const { nombre, balanceActual, precioDolar } = req.body;
   if (nombre !== undefined) req.user.nombre = String(nombre || '');
   // La persona dice cuánto tiene ahora; lo que no explican sus movimientos es el saldo inicial
   if (balanceActual !== undefined) {
     if (typeof balanceActual !== 'number' || !Number.isFinite(balanceActual) || Math.abs(balanceActual) > 1e12) throw fallo(400, 'Escribe cuánto dinero tienes');
     await registrarPendientes(req.user._id);
     req.user.saldoInicial = redondear(balanceActual - (await netoDe(req.user._id)));
+  }
+  if (precioDolar !== undefined) {
+    if (!precioValido(precioDolar)) throw fallo(400, 'Escribe cuánto vale un dólar');
+    req.user.precioDolar = precioDolar;
   }
   await req.user.save();
   res.json({ user: req.user.publico() });

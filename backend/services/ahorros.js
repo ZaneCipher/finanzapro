@@ -15,14 +15,27 @@ const exigirFondos = (ahorro) => {
   if (faltaEn) throw fallo(400, `No alcanza: el ${faltaEn.toLocaleDateString('es-BO', { timeZone: 'UTC' })} se quitaría más dinero del que había`);
 };
 
-const sumar = (estados) => {
+const sumarIguales = (estados) => {
   const total = (k) => redondear(estados.reduce((n, e) => n + e[k], 0), DECIMALES);
   return { valor: total('valor'), aportado: total('aportado'), ganado: total('ganado'), porDia: estados.reduce((n, e) => n + e.porDia, 0), desde: new Date().setHours(0, 0, 0, 0) };
 };
 
-const totalConInteres = async (usuario) => {
-  const ahorros = await Saving.find({ usuario });
-  return { cantidad: ahorros.length, ...sumar(ahorros.map(estadoDeHoy)) };
+// Lo que está en dólares va aparte: la interfaz lo convierte con el precio que puso la persona
+const sumar = (estados) => ({
+  ...sumarIguales(estados.filter((e) => e.moneda !== 'USD')),
+  dolares: sumarIguales(estados.filter((e) => e.moneda === 'USD')),
+});
+
+const precioValido = (n) => typeof n === 'number' && n > 0 && n <= 1e9;
+
+// Sin el precio del dólar no se podría sumar con lo demás
+const exigirPrecio = (moneda, usuario) => {
+  if (moneda === 'USD' && !precioValido(usuario.precioDolar)) throw fallo(400, 'Escribe primero cuánto vale un dólar');
 };
 
-module.exports = { estadoDeHoy, exigirFondos, sumar, totalConInteres };
+const totalConInteres = async (usuario) => {
+  const ahorros = await Saving.find({ usuario });
+  return { cantidad: ahorros.length, ...sumar(ahorros.map((a) => ({ moneda: a.moneda, ...estadoDeHoy(a) }))) };
+};
+
+module.exports = { estadoDeHoy, exigirFondos, exigirPrecio, precioValido, sumar, totalConInteres };

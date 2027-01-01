@@ -21,6 +21,8 @@ const userSchema = new mongoose.Schema(
     },
     // Lo que ya tenía antes de empezar a anotar. null: todavía no lo dijo
     saldoInicial: { type: Number, default: null },
+    // Cuánto vale un dólar en la moneda que usa. null: no ve nada en dólares
+    precioDolar: { type: Number, default: null },
     // Categorías creadas por la persona, además de las de siempre
     categorias: { egreso: { type: [String], default: [] }, ingreso: { type: [String], default: [] } },
     // Las sesiones abiertas antes de este momento dejan de valer
@@ -47,6 +49,7 @@ userSchema.methods.publico = function () {
     nombre: this.nombre,
     email: this.email,
     saldoInicial: this.saldoInicial,
+    precioDolar: this.precioDolar,
     categorias: { egreso: categoriasDe(this, 'egreso'), ingreso: categoriasDe(this, 'ingreso') },
     propias: { egreso: this.categorias.egreso, ingreso: this.categorias.ingreso },
   };

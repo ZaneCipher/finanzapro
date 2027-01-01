@@ -9,6 +9,7 @@ import { GOAL_COLORS, GOAL_ICONS } from '../utils/constants.js';
 import { saveNewTransaction } from '../services/transactions.js';
 import PageHeader from '../components/PageHeader.jsx';
 import MonthPicker from '../components/MonthPicker.jsx';
+import { convertir, enDolares, sumarDivisas } from '../utils/divisas.js';
 import LiveMoney from '../components/LiveMoney.jsx';
 import Welcome from '../components/Welcome.jsx';
 import EvolutionChart from '../components/EvolutionChart.jsx';
@@ -56,6 +57,8 @@ export default function Dashboard() {
 
   const mes = monthName(month);
   const kpis = data?.kpis;
+  const conInteres = data && sumarDivisas(data.conInteres, user.precioDolar);
+  const verDolares = user.precioDolar && !enDolares();
   const key = `finanzapro_bienvenida_${user.id}`;
   const [hidden, setHidden] = useState(() => localStorage.getItem(key) === 'oculta');
   const hide = () => { localStorage.setItem(key, 'oculta'); setHidden(true); };
@@ -85,7 +88,7 @@ export default function Dashboard() {
               <Stat label={`Ingresos de ${mes}`} value={formatMoney(kpis.ingresosMes)} />
               <Stat label={`Gastos de ${mes}`} value={formatMoney(kpis.gastosMes)} hint={comparacion(kpis.gastosMes, kpis.gastosMesAnterior, monthName(shiftMonth(month, -1)))} />
               <Stat label="Ahorrado en metas" value={formatMoney(kpis.totalAhorrado)} hint={`${data.totalMetas} ${data.totalMetas === 1 ? 'meta' : 'metas'}`} />
-              {data.conInteres.cantidad > 0 && <Stat label="Dinero con interés" value={<LiveMoney {...data.conInteres} />} hint={<><LiveMoney {...data.conInteres} valor={data.conInteres.ganado} detail={false} /> ganados. Va aparte del balance</>} />}
+              {data.conInteres.cantidad > 0 && <Stat label="Dinero con interés" value={<LiveMoney {...conInteres} />} hint={<>{verDolares && <>≈ <LiveMoney {...convertir(conInteres, 1 / user.precioDolar)} currency="USD" detail={false} />. </>}<LiveMoney {...conInteres} valor={conInteres.ganado} detail={false} /> ganados. Va aparte del balance</>} />}
             </dl>
           </section>
 

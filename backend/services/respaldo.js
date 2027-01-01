@@ -5,12 +5,13 @@ const Budget = require('../models/Budget');
 const Recurring = require('../models/Recurring');
 const Saving = require('../models/Saving');
 const Deleted = require('../models/Deleted');
-const { exigirFondos } = require('./ahorros');
+const { exigirFondos, exigirPrecio, precioValido } = require('./ahorros');
 const { BASE, MAXIMO, leerNombre, todas } = require('../utils/categorias');
 const { hoy } = require('../utils/fechas');
 const fallo = require('../utils/errores');
 
-const VERSION = 1;
+// 2: ahorros en dólares. Una aplicación más antigua los leería como si fueran de la moneda principal
+const VERSION = 2;
 const MAX_REGISTROS = 100000;
 
 // Campos que entran en la copia. El orden importa: las metas y los fijos van antes que los movimientos que los nombran.
@@ -19,13 +20,13 @@ const PARTES = {
   fijos: [Recurring, ['tipo', 'monto', 'categoria', 'descripcion', 'dia', 'proximo', 'activo', 'createdAt']],
   movimientos: [Transaction, ['tipo', 'monto', 'categoria', 'descripcion', 'fecha', 'meta', 'fijo', 'createdAt']],
   presupuestos: [Budget, ['categoria', 'limite']],
-  ahorros: [Saving, ['nombre', 'pago', 'tasas', 'planMensual', 'movimientos', 'createdAt']],
+  ahorros: [Saving, ['nombre', 'moneda', 'pago', 'tasas', 'planMensual', 'movimientos', 'createdAt']],
 };
 
 const elegir = (objeto, campos) => Object.fromEntries(campos.filter((c) => objeto[c] !== undefined).map((c) => [c, objeto[c]]));
 
 const crear = async (usuario) => {
-  const copia = { app: 'finanzapro', version: VERSION, creada: new Date(), cuenta: { saldoInicial: usuario.saldoInicial, categorias: usuario.toObject().categorias } };
+  const copia = { app: 'finanzapro', version: VERSION, creada: new Date(), cuenta: { saldoInicial: usuario.saldoInicial, precioDolar: usuario.precioDolar, categorias: usuario.toObject().categorias } };
   for (const [parte, [Modelo, campos]] of Object.entries(PARTES)) {
     const docs = await Modelo.find({ usuario: usuario._id }).sort({ _id: 1 }).lean();
     copia[parte] = docs.map((d) => ({ id: d._id, ...elegir(d, campos) }));
@@ -36,16 +37,19 @@ const crear = async (usuario) => {
 const leerCuenta = (cuenta = {}) => {
   const saldo = cuenta.saldoInicial ?? null;
   if (saldo !== null && !Number.isFinite(saldo)) throw fallo(400, 'El saldo de la copia no es válido');
+  const precioDolar = cuenta.precioDolar ?? null;
+  if (precioDolar !== null && !precioValido(precioDolar)) throw fallo(400, 'El precio del dólar de la copia no es válido');
   const categorias = { egreso: [], ingreso: [] };
   for (const tipo of Object.keys(BASE)) {
     const nombres = cuenta.categorias?.[tipo] ?? [];
     if (!Array.isArray(nombres) || nombres.length > MAXIMO) throw fallo(400, 'Las categorías de la copia no son válidas');
     nombres.forEach((n) => categorias[tipo].push(leerNombre({ categorias }, tipo, n)));
   }
-  return { saldoInicial: saldo, categorias };
+  return { saldoInicial: saldo, precioDolar, categorias };
 };
 
-const revisarAhorro = (ahorro) => {
+const revisarAhorro = (ahorro, cuenta) => {
+  exigirPrecio(ahorro.moneda, cuenta);
   const fechas = [...ahorro.movimientos, ...ahorro.tasas.map((t) => ({ fecha: t.desde }))].map((m) => m.fecha);
   const tasasBien = ahorro.tasas.length > 0 && ahorro.tasas.every((t) => t.valor >= 0 && t.valor <= 1000);
   if (!tasasBien || fechas.some((f) => f > hoy() || f.getUTCFullYear() < 1970)) throw new Error('fechas o porcentajes');
@@ -73,7 +77,7 @@ const leer = async (usuario, copia) => {
         const doc = new Modelo({ ...elegir(registro, campos), ...(parte === 'movimientos' && { meta: ids.get(registro.meta) || null, fijo: ids.get(registro.fijo) || null }), usuario });
         await doc.validate();
         if (doc.categoria && !validas.has(doc.categoria)) throw new Error('categoría');
-        if (parte === 'ahorros') revisarAhorro(doc);
+        if (parte === 'ahorros') revisarAhorro(doc, cuenta);
         if (registro.id) ids.set(String(registro.id), doc._id);
         nuevos[parte].push(doc);
       } catch (err) {

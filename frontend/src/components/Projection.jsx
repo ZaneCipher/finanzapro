@@ -3,6 +3,7 @@ import api from '../services/api.js';
 import useLoad from '../hooks/useLoad.js';
 import { formatMoney } from '../utils/format.js';
 import { amountText, DECIMALES_INTERES as decimals, parseAmount } from '../utils/amount.js';
+import { monedaDe } from '../utils/divisas.js';
 import AmountInput from './AmountInput.jsx';
 import GrowthChart from './GrowthChart.jsx';
 import Segmented from './Segmented.jsx';
@@ -12,6 +13,7 @@ import ErrorAlert from './ErrorAlert.jsx';
 const PLAZOS = [[1, '1 año'], [5, '5 años'], [10, '10 años'], [20, '20 años']];
 
 export default function Projection({ ahorro, onPlanSaved }) {
+  const currency = monedaDe(ahorro);
   const [anios, setAnios] = useState(5);
   const [quitar, setQuitar] = useState(ahorro.planMensual < 0);
   const [monto, setMonto] = useState(ahorro.planMensual ? amountText(Math.abs(ahorro.planMensual)) : '');
@@ -54,7 +56,7 @@ export default function Projection({ ahorro, onPlanSaved }) {
               <option value="agregar">Agrego</option>
               <option value="quitar">Quito</option>
             </select>
-            <div className="min-w-0 flex-1"><AmountInput id="plan-monto" decimals={decimals} allowZero value={monto} onChange={setMonto} /></div>
+            <div className="min-w-0 flex-1"><AmountInput id="plan-monto" currency={currency} decimals={decimals} allowZero value={monto} onChange={setMonto} /></div>
           </div>
         </div>
       </div>
@@ -67,14 +69,14 @@ export default function Projection({ ahorro, onPlanSaved }) {
             {fin.valor > 0 ? (
               <>
                 En {plazo} {plazo === 1 ? 'año' : 'años'} tendrías
-                <strong className="my-1 block text-3xl font-extrabold tracking-tight text-ink">{formatMoney(fin.valor)}</strong>
-                Desde hoy ganarías {formatMoney(extra)} solo de interés.
+                <strong className="my-1 block text-3xl font-extrabold tracking-tight text-ink">{formatMoney(fin.valor, currency)}</strong>
+                Desde hoy ganarías {formatMoney(extra, currency)} solo de interés.
               </>
             ) : (
               <strong className="text-base text-ink">Quitando esa cantidad, el dinero se acaba antes de {plazo} {plazo === 1 ? 'año' : 'años'}.</strong>
             )}
           </p>
-          <div className="mt-6"><GrowthChart items={data.puntos} /></div>
+          <div className="mt-6"><GrowthChart items={data.puntos} currency={currency} /></div>
         </div>
       )}
       <p className="mt-5 text-sm text-muted">Es un cálculo aproximado, con el porcentaje actual y sin contar impuestos ni comisiones.</p>

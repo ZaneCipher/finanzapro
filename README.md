@@ -10,7 +10,7 @@ Anota lo que entra y lo que sale, ponle límite a tus gastos y ahorra para lo qu
 - **Fijos de cada mes:** sueldo, alquiler o internet se registran solos en su fecha. Si la aplicación estaba cerrada, se ponen al día al abrirla.
 - **Presupuestos:** un límite mensual por categoría, con aviso al llegar al 80 % y al pasarte.
 - **Metas de ahorro:** cuánto falta y cuánto guardar al mes para llegar a tiempo.
-- **Dinero con interés:** registra lo que tienes en un banco o una aplicación con su porcentaje anual, agrega o quita dinero cuando quieras, míralo subir en vivo con nueve decimales y calcula cuánto llevas ganado y cuánto tendrías en 1, 5, 10 o 20 años.
+- **Dinero con interés:** registra lo que tienes en un banco o una aplicación con su porcentaje anual, agrega o quita dinero cuando quieras, míralo subir en vivo con nueve decimales, en tu moneda y en dólares, y calcula cuánto llevas ganado y cuánto tendrías en 1, 5, 10 o 20 años.
 - **Sin miedo a equivocarte:** lo que eliminas se puede deshacer, y toda tu información se guarda y se restaura con un archivo.
 - **A tu gusto:** modo claro y oscuro, celular o computadora, y varias monedas.
 

@@ -186,6 +186,30 @@ test('el resumen incluye el dinero con interés sin sumarlo al balance', async (
   await bien('POST', '/savings', { nombre: 'Banco', tasa: 0, monto: 700 });
   const { kpis, conInteres } = await bien('GET', '/dashboard');
   assert.equal(kpis.balanceTotal, 100);
-  const { desde, ...resto } = conInteres;
+  const { desde, dolares, ...resto } = conInteres;
+  assert.equal(dolares.valor, 0);
   assert.deepEqual(resto, { cantidad: 1, valor: 700, aportado: 700, ganado: 0, porDia: 0 });
+});
+
+test('un ahorro en dólares va aparte, necesita el precio del dólar y viaja en la copia', async () => {
+  const enDolares = { nombre: 'Aplicación', moneda: 'USD', tasa: 0, monto: 1.000937369 };
+  assert.equal((await pedir('POST', '/savings', enDolares)).status, 400, 'falta el precio');
+  for (const malo of [0, -1, '11', null]) assert.equal((await pedir('PUT', '/auth/me', { precioDolar: malo })).status, 400, String(malo));
+  assert.equal((await bien('PUT', '/auth/me', { precioDolar: 11.9 })).user.precioDolar, 11.9);
+  const ahorro = await bien('POST', '/savings', enDolares);
+  await bien('POST', '/savings', { nombre: 'Banco', tasa: 0, monto: 100 });
+  const { conInteres } = await bien('GET', '/dashboard');
+  assert.deepEqual([conInteres.cantidad, conInteres.valor, conInteres.dolares.valor], [2, 100, 1.000937369]);
+
+  const original = await foto();
+  const copia = await bien('GET', '/backup');
+  const { token: otra } = await api.crearUsuario();
+  await bien('POST', '/backup', copia, otra);
+  assert.deepEqual(await foto(otra), original);
+  assert.equal((await bien('GET', '/auth/me', undefined, otra)).user.precioDolar, 11.9);
+  delete copia.cuenta.precioDolar;
+  assert.equal((await pedir('POST', '/backup', copia)).status, 400, 'dólares sin precio');
+
+  assert.equal((await bien('PUT', `/savings/${ahorro.id}`, { moneda: 'principal' })).valor, 1.000937369, 'cambiar la moneda no convierte');
+  assert.equal((await pedir('PUT', `/savings/${ahorro.id}`, { moneda: 'XXX' })).status, 400);
 });

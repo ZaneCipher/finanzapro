@@ -8,7 +8,7 @@ const SERIES = [
 ];
 
 // Columnas apiladas: abajo lo que se puso, arriba lo que se ganó. items: [{ fecha, valor, aportado }]
-export default function GrowthChart({ items }) {
+export default function GrowthChart({ items, currency }) {
   const [active, setActive] = useState(null);
   const points = items.map((p) => {
     // Si se retiró más de lo que se puso, lo que queda es todo interés
@@ -48,7 +48,7 @@ export default function GrowthChart({ items }) {
               <li
                 key={p.fecha}
                 tabIndex={0}
-                aria-label={`${formatDate(p.fecha)}: ${formatMoney(p.valor)}, de los que ${formatMoney(p.interes)} son interés`}
+                aria-label={`${formatDate(p.fecha)}: ${formatMoney(p.valor, currency)}, de los que ${formatMoney(p.interes, currency)} son interés`}
                 onPointerEnter={() => setActive(i)}
                 onPointerLeave={() => setActive(null)}
                 onFocus={() => setActive(i)}
@@ -69,10 +69,10 @@ export default function GrowthChart({ items }) {
                     aria-hidden="true"
                   >
                     <p className="font-semibold text-muted">{formatDate(p.fecha)}</p>
-                    <p className="mb-1 text-sm font-extrabold">{formatMoney(p.valor)}</p>
+                    <p className="mb-1 text-sm font-extrabold">{formatMoney(p.valor, currency)}</p>
                     {SERIES.map((s) => (
                       <p key={s.key} className="flex items-center gap-2">
-                        <span className={`h-0.5 w-3 ${s.bar}`} /><strong>{formatMoney(p[s.key])}</strong><span className="text-muted">{s.label.toLowerCase()}</span>
+                        <span className={`h-0.5 w-3 ${s.bar}`} /><strong>{formatMoney(p[s.key], currency)}</strong><span className="text-muted">{s.label.toLowerCase()}</span>
                       </p>
                     ))}
                   </div>
@@ -94,9 +94,9 @@ export default function GrowthChart({ items }) {
               {points.map((p) => (
                 <tr key={p.fecha} className="border-t border-line">
                   <th scope="row" className="whitespace-nowrap py-1.5 text-left font-normal">{formatDate(p.fecha)}</th>
-                  <td className="whitespace-nowrap pl-4">{formatMoney(p.propio)}</td>
-                  <td className="whitespace-nowrap pl-4">{formatMoney(p.interes)}</td>
-                  <td className="whitespace-nowrap pl-4 font-bold">{formatMoney(p.valor)}</td>
+                  <td className="whitespace-nowrap pl-4">{formatMoney(p.propio, currency)}</td>
+                  <td className="whitespace-nowrap pl-4">{formatMoney(p.interes, currency)}</td>
+                  <td className="whitespace-nowrap pl-4 font-bold">{formatMoney(p.valor, currency)}</td>
                 </tr>
               ))}
             </tbody>

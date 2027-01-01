@@ -4,7 +4,7 @@ import { formatExact } from '../utils/format.js';
 
 // Campo de texto y no type="number": según el idioma del navegador, ese campo borra la coma
 // y convierte 12,50 en 1250. Aquí se acepta coma o punto y se muestra cómo se entendió.
-export default function AmountInput({ id, value, onChange, decimals = 2, percent = false, allowZero = false, negative = false, required = false, className = '', ...props }) {
+export default function AmountInput({ id, value, onChange, decimals = 2, currency, percent = false, allowZero = false, negative = false, required = false, className = '', ...props }) {
   const ref = useRef(null);
   const options = percent ? { decimals, grouping: false } : { decimals, negative };
   const amount = parseAmount(value, options);
@@ -41,7 +41,7 @@ export default function AmountInput({ id, value, onChange, decimals = 2, percent
         {percent && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted" aria-hidden="true">%</span>}
       </div>
       <p id={`${id}-lectura`} aria-live="polite" className={`text-xs ${Number.isNaN(amount) ? 'mt-1 text-bad' : 'text-muted'} ${showReading ? 'mt-1' : ''}`}>
-        {showReading && formatExact(amount)}
+        {showReading && formatExact(amount, currency)}
         {Number.isNaN(amount) && (percent ? 'No es un porcentaje válido' : 'No se entiende este monto')}
       </p>
     </div>

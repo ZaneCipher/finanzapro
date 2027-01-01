@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 const Saving = require('../models/Saving');
 const asyncHandler = require('../middleware/asyncHandler');
 const papelera = require('../services/papelera');
-const { estadoDeHoy, exigirFondos, sumar } = require('../services/ahorros');
+const { estadoDeHoy, exigirFondos, exigirPrecio, sumar } = require('../services/ahorros');
 const { simular, redondear, DECIMALES } = require('../utils/interes');
 const { hoy, periodoDe, fechaEnPeriodo } = require('../utils/fechas');
 
@@ -35,10 +35,11 @@ const leerFecha = (res, valor) => {
 const tasaActual = (ahorro) => ahorro.tasas.at(-1).valor;
 
 const resumir = (ahorro) => {
-  const { _id, nombre, pago, planMensual, movimientos } = ahorro;
+  const { _id, nombre, moneda, pago, planMensual, movimientos } = ahorro;
   return {
     id: _id,
     nombre,
+    moneda,
     pago,
     planMensual,
     tasa: tasaActual(ahorro),
@@ -63,10 +64,12 @@ exports.list = asyncHandler(async (req, res) => {
 });
 
 exports.create = asyncHandler(async (req, res) => {
+  exigirPrecio(req.body.moneda, req.user);
   const fecha = leerFecha(res, req.body.fecha);
   const ahorro = new Saving({
     usuario: req.user._id,
     nombre: req.body.nombre,
+    moneda: req.body.moneda,
     pago: req.body.pago,
     tasas: [{ desde: fecha, valor: leerTasa(res, req.body.tasa) }],
     movimientos: [{ fecha, monto: leerMonto(res, req.body.monto) }],
@@ -77,8 +80,13 @@ exports.create = asyncHandler(async (req, res) => {
 
 exports.update = asyncHandler(async (req, res) => {
   const ahorro = await findOwned(req, res);
-  const { nombre, pago, tasa, tasaDesde, planMensual } = req.body;
+  const { nombre, moneda, pago, tasa, tasaDesde, planMensual } = req.body;
   if (nombre !== undefined) ahorro.nombre = nombre;
+  // Cambiar la moneda corrige en cuál estaban los montos: no los convierte
+  if (moneda !== undefined) {
+    exigirPrecio(moneda, req.user);
+    ahorro.moneda = moneda;
+  }
   if (pago !== undefined) ahorro.pago = pago;
   if (planMensual !== undefined) ahorro.planMensual = leerPlan(res, planMensual);
   if (tasa !== undefined) {

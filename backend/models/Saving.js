@@ -7,6 +7,8 @@ const savingSchema = new mongoose.Schema(
   {
     usuario: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     nombre: { type: String, required: [true, 'El nombre es obligatorio'], trim: true, maxlength: [60, 'El nombre no puede superar 60 caracteres'] },
+    // principal: la moneda que usa la persona en toda la aplicación
+    moneda: { type: String, enum: { values: ['principal', 'USD'], message: 'Moneda no válida' }, default: 'principal' },
     pago: { type: String, enum: { values: PAGOS, message: 'Elige cada cuánto te pagan el interés' }, default: 'mensual' },
     // Cada cambio de tasa vale desde su fecha, así lo ya ganado no cambia
     tasas: [{ _id: false, desde: { type: Date, required: true }, valor: { type: Number, required: true } }],

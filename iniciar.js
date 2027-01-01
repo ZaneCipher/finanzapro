@@ -68,31 +68,42 @@ function claveLocal() {
 
 // MongoDB exige un "replica set" para guardar un abono y su meta a la vez, aunque haya un solo servidor.
 // El puerto cambia en cada arranque, así que también hay que actualizar la dirección guardada.
-async function activarReplica(uri, host) {
+async function configurarReplica(uri, host) {
   const { MongoClient } = require('./backend/node_modules/mongodb');
-  const cliente = await MongoClient.connect(uri, { directConnection: true });
+  const cliente = await MongoClient.connect(uri, { directConnection: true, serverSelectionTimeoutMS: 5000 });
   try {
     const admin = cliente.db('admin');
     const anterior = await admin.command({ replSetGetConfig: 1 }).catch((err) => {
       if (err.codeName === 'NotYetInitialized') return null;
       throw err;
     });
-    if (anterior) {
+    if (!anterior) {
+      await admin.command({ replSetInitiate: { _id: REPLICA, members: [{ _id: 0, host }] } });
+    } else if (anterior.config.members[0].host !== host) {
       const { config } = anterior;
       config.version += 1;
       config.members[0].host = host;
       await admin.command({ replSetReconfig: config, force: true });
-    } else {
-      await admin.command({ replSetInitiate: { _id: REPLICA, members: [{ _id: 0, host }] } });
     }
-    for (let i = 0; i < 300; i++) {
-      if ((await admin.command({ hello: 1 })).isWritablePrimary) return;
-      await new Promise((ok) => setTimeout(ok, 100));
-    }
-    throw new Error('la base de datos tardó demasiado en responder');
+    return (await admin.command({ hello: 1 })).isWritablePrimary;
   } finally {
     await cliente.close();
   }
+}
+
+// Al cambiar de dirección MongoDB corta las conexiones abiertas: se vuelve a intentar hasta que esté listo
+async function activarReplica(uri, host) {
+  const limite = Date.now() + 60000;
+  let ultimo;
+  while (Date.now() < limite) {
+    try {
+      if (await configurarReplica(uri, host)) return;
+    } catch (err) {
+      ultimo = err;
+    }
+    await new Promise((ok) => setTimeout(ok, 200));
+  }
+  throw ultimo || new Error('la base de datos tardó demasiado en responder');
 }
 
 async function baseLocal() {
@@ -104,8 +115,16 @@ async function baseLocal() {
     instance: { dbPath, storageEngine: 'wiredTiger', ip: '127.0.0.1', replSet: REPLICA },
     binary: { version: MONGODB, downloadDir: en('.mongodb') },
   });
+  const registro = [];
+  mongo.instanceInfo.instance.on('instanceSTDOUT', (linea) => { registro.push(String(linea)); registro.splice(0, registro.length - 60); });
   const host = `127.0.0.1:${mongo.instanceInfo.port}`;
-  await activarReplica(`mongodb://${host}`, host);
+  try {
+    await activarReplica(`mongodb://${host}`, host);
+  } catch (err) {
+    const archivo = path.join(DATOS, 'error-mongodb.txt');
+    fs.writeFileSync(archivo, registro.join('\n'));
+    throw new Error(`${err.message}. Detalles en ${archivo}`);
+  }
   return {
     uri: `mongodb://${host}/finanzapro?replicaSet=${REPLICA}`,
     // doCleanup: false conserva los datos guardados

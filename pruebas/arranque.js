@@ -68,5 +68,11 @@ const pedir = async (url, method, ruta, { token, body } = {}) => {
   await cerrar();
   console.log('\n✔ Abre, guarda y conserva los datos');
 })()
-  .catch((err) => { console.error(err); proceso?.kill(); process.exitCode = 1; })
+  .catch((err) => {
+    console.error(err);
+    const registro = path.join(datos, 'error-mongodb.txt');
+    if (fs.existsSync(registro)) console.error(fs.readFileSync(registro, 'utf8'));
+    proceso?.kill();
+    process.exitCode = 1;
+  })
   .finally(() => { fs.rmSync(datos, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }); });

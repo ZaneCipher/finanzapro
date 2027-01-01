@@ -1,8 +1,8 @@
 # ---- Build ----
-FROM node:20-slim AS build
+FROM node:24-slim AS build
 WORKDIR /app
 COPY package*.json ./
-RUN npm install
+RUN npm ci
 COPY . .
 # VITE_API_URL se incrusta en el bundle durante el build
 ARG VITE_API_URL=http://localhost:5000/api

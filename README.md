@@ -1,6 +1,24 @@
 # FinanzaPro
 
-Gestor de finanzas personales y metas de ahorro con analíticas.
+Anota lo que entra y lo que sale, ponle límite a tus gastos y ahorra para lo que quieres. Se ejecuta en tu propia computadora y tus datos no salen de ella.
+
+![Resumen del mes con datos de ejemplo](docs/resumen.png)
+
+- **Resumen:** balance, comparación con el mes anterior, ingresos y gastos de los últimos seis meses y en qué se fue el dinero.
+- **Movimientos:** búsqueda, filtros por tipo, categoría y mes, y descarga para Excel.
+- **Fijos de cada mes:** sueldo, alquiler o internet se registran solos en su fecha. Si la aplicación estaba cerrada, se ponen al día al abrirla.
+- **Presupuestos:** un límite mensual por categoría, con aviso al llegar al 80 % y al pasarte.
+- **Metas de ahorro:** cuánto falta y cuánto guardar al mes para llegar a tiempo.
+- **A tu gusto:** modo claro y oscuro, celular o computadora, y varias monedas.
+
+<details>
+<summary>Modo oscuro y celular</summary>
+
+![Modo oscuro](docs/resumen-oscuro.png)
+![En el celular](docs/celular.png)
+</details>
+
+## Tecnologías
 
 - **Backend:** Node.js, Express, Mongoose, JWT, bcryptjs, cors, dotenv
 - **Base de datos:** MongoDB, en tu computadora o en Atlas
@@ -22,6 +40,7 @@ Se abrirá en el navegador. La primera vez necesita internet y tarda unos minuto
 - **Tus datos son solo tuyos.** Se guardan en la carpeta `datos` de esa computadora y no se puede entrar desde otra.
 - **Copia de seguridad:** cierra la aplicación y copia la carpeta `datos`. Si la borras, pierdes lo guardado.
 - **Para actualizar,** descarga la versión nueva y pasa tu carpeta `datos` a ella.
+- **Si olvidas tu contraseña,** cierra la aplicación y ejecuta `npm run clave` en la carpeta. Te da una nueva sin borrar tus datos.
 - **Para cerrarla,** pulsa `Ctrl+C` en la ventana donde la abriste.
 
 MongoDB necesita un sistema de 64 bits y un procesador con AVX (la mayoría desde 2013).
@@ -33,8 +52,8 @@ finanzapro/
 ├── iniciar.js  iniciar.bat   Arranque en tu computadora
 ├── docker-compose.yml
 ├── .env.example
-├── backend/    config/ models/ controllers/ routes/ middleware/ pruebas/ app.js server.js Dockerfile
-└── frontend/   src/{components,pages,context,services,utils} Dockerfile nginx.conf
+├── backend/    config/ models/ controllers/ routes/ services/ middleware/ utils/ pruebas/ app.js server.js Dockerfile
+└── frontend/   src/{components,pages,context,hooks,services,utils} Dockerfile nginx.conf
 ```
 
 ## Publicarla en un servidor con Docker
@@ -88,7 +107,7 @@ Para desarrollo con Vite añade `http://localhost:5173` a `CORS_ORIGIN` (ya est�
 cd backend && npm install && npm test
 ```
 
-Las del servidor levantan la API con una base MongoDB temporal, así que no usan `.env` ni tocan datos reales. La primera vez se descarga MongoDB. Cubren el cálculo de metas y abonos, el inicio de sesión y que nadie vea datos ajenos. `npm test` en la carpeta principal prueba la instalación completa: abre la aplicación, guarda datos, la cierra y comprueba que siguen ahí. GitHub ejecuta todo con cada cambio, en Windows, macOS y Linux.
+Las del servidor levantan la API con una base MongoDB temporal, así que no usan `.env` ni tocan datos reales. La primera vez se descarga MongoDB. Cubren metas y abonos, presupuestos, movimientos fijos, búsqueda y exportación, el inicio de sesión y que nadie vea datos ajenos. `npm test` en la carpeta principal prueba la instalación completa: abre la aplicación, guarda datos, la cierra y comprueba que siguen ahí. GitHub ejecuta todo con cada cambio, en Windows, macOS y Linux.
 
 ## API REST (todas las rutas, salvo auth, requieren `Authorization: Bearer <token>`)
 
@@ -97,12 +116,19 @@ Las del servidor levantan la API con una base MongoDB temporal, así que no usan
 | POST | `/api/auth/register` | Registro (`nombre`, `email`, `password`) |
 | POST | `/api/auth/login` | Login → `{ token, user }` |
 | GET | `/api/auth/me` | Usuario de la sesión |
-| GET | `/api/transactions?tipo=&categoria=&mes=&anio=` | Lista filtrada + resumen |
+| PUT | `/api/auth/me` | Cambiar `nombre` |
+| PUT | `/api/auth/password` | Cambiar contraseña (`actual`, `nueva`); cierra las demás sesiones |
+| GET | `/api/transactions?q=&tipo=&categoria=&mes=&anio=` | Lista filtrada (hasta 500) + resumen |
+| GET | `/api/transactions/exportar` | CSV con los mismos filtros |
 | POST / PUT / DELETE | `/api/transactions[/:id]` | CRUD de movimientos |
+| GET | `/api/budgets?mes=&anio=` | Límite y gasto de cada categoría |
+| PUT | `/api/budgets/:categoria` | Poner `limite`, o quitarlo con `null` |
+| GET / POST | `/api/recurring` | Listar / crear movimientos fijos |
+| PUT / DELETE | `/api/recurring/:id` | Editar, pausar (`activo`) / eliminar un fijo |
 | GET / POST | `/api/goals` | Listar / crear metas |
 | PUT / DELETE | `/api/goals/:id` | Editar / eliminar meta |
 | POST | `/api/goals/:id/contribute` | Abonar `{ monto, registrarMovimiento, fecha }` |
-| GET | `/api/dashboard?mes=&anio=` | KPIs, gastos por categoría, metas activas, últimos movimientos |
+| GET | `/api/dashboard?mes=&anio=` | KPIs, evolución de seis meses, gastos por categoría, avisos, metas activas, últimos movimientos |
 
 ## Reglas de negocio y seguridad
 
@@ -116,7 +142,8 @@ Las del servidor levantan la API con una base MongoDB temporal, así que no usan
 
 ## Personalización
 
-- Moneda y formato regional: `frontend/src/utils/format.js` (`CURRENCY`, `LOCALE`; por defecto BOB / es-BO).
+- Moneda: se elige en **Cuenta** (por defecto, bolivianos). Para agregar otra, `MONEDAS` en `frontend/src/utils/format.js`.
+- Colores de los dos modos: `frontend/src/index.css`.
 - Categorías: `backend/models/Transaction.js` y `frontend/src/utils/constants.js`.
 
 ## Notas para producción

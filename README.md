@@ -35,7 +35,7 @@ Funciona en Windows, macOS y Linux. No hace falta registrarse en ningún sitio n
 
 ### Con el paquete, sin instalar nada
 
-Cuando haya una versión publicada, estará en [Releases](../../releases). Descarga el archivo de tu sistema, descomprímelo y abre:
+En [Releases](../../releases/latest), descarga el archivo de tu sistema, descomprímelo y abre:
 
 - **Windows:** `FinanzaPro.bat`. Con `Crear acceso directo.bat` la dejas en el escritorio con su icono. Si Windows avisa que no reconoce el programa, pulsa *Más información → Ejecutar de todas formas*.
 - **macOS:** `FinanzaPro.command`. Si no deja abrirlo, permítelo en *Ajustes del Sistema → Privacidad y seguridad*.

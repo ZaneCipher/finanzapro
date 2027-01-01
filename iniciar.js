@@ -5,10 +5,21 @@
 const { spawn, spawnSync } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 const en = (...p) => path.join(__dirname, ...p);
-const DATOS = path.resolve(process.env.FINANZAPRO_DATOS || en('datos'));
+
+// El paquete descargable ya trae todo instalado y guarda los datos en la carpeta del usuario,
+// así que se puede cambiar por uno más nuevo sin perderlos. Desde el código, quedan junto al programa.
+const PAQUETE = fs.existsSync(en('paquete.json'));
+function carpetaDelUsuario() {
+  if (process.platform === 'win32') return path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'FinanzaPro');
+  if (process.platform === 'darwin') return path.join(os.homedir(), 'Library', 'Application Support', 'FinanzaPro');
+  return path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'finanzapro');
+}
+const DATOS = path.resolve(process.env.FINANZAPRO_DATOS || (PAQUETE ? path.join(carpetaDelUsuario(), 'datos') : en('datos')));
+const MONGODB_DIR = PAQUETE ? path.join(carpetaDelUsuario(), 'mongodb') : en('.mongodb');
 const SERVIDOR = path.join(DATOS, 'servidor.json');
 // Los datos guardados dependen de esta versión: antes de subirla hay que comprobar que los abre.
 const MONGODB = '8.3.16';
@@ -49,6 +60,7 @@ function siCambio(marca, rutas, aviso, hacer) {
 }
 
 function prepararPrograma() {
+  if (PAQUETE) return;
   const instalar = ['ci', '--no-audit', '--no-fund', '--loglevel=error'];
   siCambio(en('backend/node_modules/.finanzapro'), [en('backend/package-lock.json')], 'Instalando el servidor…', () =>
     npm('backend', instalar, { MONGOMS_DISABLE_POSTINSTALL: '1' }));
@@ -111,10 +123,10 @@ async function baseLocal() {
   const dbPath = path.join(DATOS, 'mongodb');
   fs.mkdirSync(dbPath, { recursive: true });
   const { MongoMemoryServer } = require('./backend/node_modules/mongodb-memory-server');
-  console.log(fs.existsSync(en('.mongodb')) ? 'Abriendo la base de datos…' : 'Descargando MongoDB (solo la primera vez)…');
+  console.log(fs.existsSync(MONGODB_DIR) ? 'Abriendo la base de datos…' : 'Descargando MongoDB (solo la primera vez)…');
   const mongo = await MongoMemoryServer.create({
     instance: { dbPath, storageEngine: 'wiredTiger', ip: '127.0.0.1', replSet: REPLICA },
-    binary: { version: MONGODB, downloadDir: en('.mongodb') },
+    binary: { version: MONGODB, downloadDir: MONGODB_DIR },
   });
   const registro = [];
   mongo.instanceInfo.instance.on('instanceSTDOUT', (linea) => { registro.push(String(linea)); registro.splice(0, registro.length - 60); });
@@ -173,11 +185,44 @@ async function nuevaClave() {
   console.log(`\nTu contraseña nueva es: ${clave}\nEntra con ella y cámbiala en Cuenta.`);
 }
 
+// Abierto con doble clic, la ventana se cerraría antes de poder leer el resultado
+async function pausa() {
+  if (!PAQUETE || !process.stdin.isTTY) return;
+  const rl = require('readline/promises').createInterface({ input: process.stdin, output: process.stdout });
+  await rl.question('\nPulsa Enter para cerrar.');
+  rl.close();
+}
+
+// Acceso directo con icono: en el escritorio de Windows o en el menú de aplicaciones de Linux
+function crearAcceso() {
+  const carpeta = en('..');
+  if (process.platform === 'win32') {
+    const orden = `$ErrorActionPreference = 'Stop'
+      $acceso = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'FinanzaPro.lnk'))
+      $acceso.TargetPath = $env:FP_ABRIR; $acceso.WorkingDirectory = $env:FP_CARPETA; $acceso.IconLocation = $env:FP_ICONO; $acceso.Save()`;
+    const env = { ...process.env, FP_ABRIR: path.join(carpeta, 'FinanzaPro.bat'), FP_CARPETA: carpeta, FP_ICONO: en('iconos', 'finanzapro.ico') };
+    const r = spawnSync('powershell', ['-NoProfile', '-Command', orden], { env, stdio: ['ignore', 'ignore', 'inherit'] });
+    if (r.status !== 0) throw new Error('Windows no dejó crear el acceso directo');
+    return console.log('Listo: FinanzaPro está en tu escritorio.');
+  }
+  const menu = path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'applications');
+  // Reglas de los archivos .desktop: primero las comillas del comando, después las del texto
+  const comando = path.join(carpeta, 'finanzapro.sh').replace(/["`$\\]/g, '\\$&').replace(/%/g, '%%').replace(/\\/g, '\\\\');
+  fs.mkdirSync(menu, { recursive: true });
+  fs.writeFileSync(path.join(menu, 'finanzapro.desktop'), ['[Desktop Entry]', 'Type=Application', 'Name=FinanzaPro', 'Comment=Finanzas personales y metas de ahorro',
+    `Exec="${comando}"`, `Icon=${en('iconos', 'finanzapro.png').replace(/\\/g, '\\\\')}`, 'Terminal=true', 'Categories=Office;Finance;', ''].join('\n'));
+  console.log('Listo: FinanzaPro está en tu menú de aplicaciones.');
+}
+
 async function main() {
+  if (process.argv[2] === 'acceso' && PAQUETE && process.platform !== 'darwin') {
+    crearAcceso();
+    return pausa();
+  }
   const recuperar = process.argv[2] === 'clave';
   fs.mkdirSync(DATOS, { recursive: true });
   const abierto = await yaAbierto();
-  if (abierto && recuperar) throw new Error('la aplicación está abierta. Ciérrala con Ctrl+C y repite el comando');
+  if (abierto && recuperar) throw new Error('la aplicación está abierta. Ciérrala con Ctrl+C y vuelve a intentarlo');
   if (abierto) {
     console.log(`FinanzaPro ya está abierto en ${abierto}`);
     return abrir(abierto);
@@ -195,6 +240,7 @@ async function main() {
   await require('./backend/config/db')();
   if (recuperar) {
     await nuevaClave();
+    await pausa();
     await mongoose.disconnect();
     await mongo.detener();
     process.exit(0);
@@ -224,7 +270,8 @@ async function main() {
   abrir(url);
 }
 
-main().catch((err) => {
+main().catch(async (err) => {
   console.error(`\nNo se pudo iniciar FinanzaPro: ${err.message}`);
+  await pausa();
   process.exit(1);
 });

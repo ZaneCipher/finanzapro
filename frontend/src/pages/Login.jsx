@@ -6,6 +6,9 @@ import { getErrorMessage } from '../services/api.js';
 import ErrorAlert from '../components/ErrorAlert.jsx';
 import AuthShell from './AuthShell.jsx';
 
+// El paquete descargable trae un archivo para esto; desde el código se usa un comando
+const RECUPERAR = import.meta.env.VITE_RECUPERAR;
+
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -46,7 +49,7 @@ export default function Login() {
         {import.meta.env.VITE_API_URL === '/api' && (
           <details className="text-sm text-muted">
             <summary className="w-fit cursor-pointer font-semibold hover:text-ink">Olvidé mi contraseña</summary>
-            <p className="mt-2">Cierra FinanzaPro y, en su carpeta, ejecuta <code className="rounded bg-soft px-1.5 py-0.5 text-ink">npm run clave</code>. Te dará una contraseña nueva sin borrar tus datos.</p>
+            <p className="mt-2">Cierra FinanzaPro y, en su carpeta, {RECUPERAR ? 'abre' : 'ejecuta'} <code className="rounded bg-soft px-1.5 py-0.5 text-ink">{RECUPERAR || 'npm run clave'}</code>. Te dará una contraseña nueva sin borrar tus datos.</p>
           </details>
         )}
         <ErrorAlert message={error} />

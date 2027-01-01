@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node iniciar.js",
     "clave": "node iniciar.js clave",
-    "test": "node pruebas/arranque.js"
+    "test": "node pruebas/arranque.js",
+    "paquete": "node empaquetar.js"
   },
   "engines": { "node": ">=20.19" }
 }

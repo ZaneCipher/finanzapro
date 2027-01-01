@@ -1,18 +1,31 @@
 // Comprueba el arranque completo como lo haría una persona: abre la app, crea una cuenta, la cierra,
 // la vuelve a abrir y revisa que sus datos sigan ahí. Usa una carpeta temporal, no la de datos reales.
+// Uso: node pruebas/arranque.js [archivo que se abre con doble clic]
 const assert = require('node:assert/strict');
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
 const datos = fs.mkdtempSync(path.join(os.tmpdir(), 'finanzapro con espacios-'));
-const env = { ...process.env, FINANZAPRO_DATOS: datos, NO_ABRIR: '1', PORT: '3900' };
+const WINDOWS = process.platform === 'win32';
+const lanzador = process.argv[2] && path.resolve(process.argv[2]);
+const paquete = Boolean(lanzador) && !lanzador.endsWith('iniciar.bat');
+const env = { ...process.env, NO_ABRIR: '1', PORT: '3900' };
+if (paquete) {
+  // Como en una computadora sin Node.js, y con la carpeta del usuario en un lugar temporal
+  for (const k of Object.keys(env)) if (k.toUpperCase() === 'PATH') delete env[k];
+  env.PATH = WINDOWS ? `${process.env.SystemRoot}\\System32` : '/usr/bin:/bin';
+  Object.assign(env, { HOME: datos, LOCALAPPDATA: datos, XDG_DATA_HOME: path.join(datos, 'share') });
+} else env.FINANZAPRO_DATOS = datos;
 const esperar = (ms) => new Promise((ok) => setTimeout(ok, ms));
 let proceso;
 
 async function abrir() {
-  proceso = spawn(process.execPath, [path.join(__dirname, '../iniciar.js')], { env, stdio: ['ignore', 'pipe', 'inherit'] });
+  const opciones = { env, stdio: ['ignore', 'pipe', 'inherit'] };
+  if (!lanzador) proceso = spawn(process.execPath, [path.join(__dirname, '../iniciar.js')], opciones);
+  else if (WINDOWS) proceso = spawn(`"${lanzador}"`, { ...opciones, shell: true });
+  else proceso = spawn(lanzador, opciones);
   let salida = '';
   return new Promise((ok, mal) => {
     proceso.stdout.on('data', (d) => {
@@ -27,7 +40,9 @@ async function abrir() {
 
 async function cerrar(senal = 'SIGINT') {
   const fin = new Promise((ok) => proceso.once('exit', ok));
-  proceso.kill(senal);
+  // El .bat abre Node.js aparte: hay que cerrar los dos
+  if (WINDOWS && lanzador) spawnSync('taskkill', ['/T', '/F', '/PID', String(proceso.pid)]);
+  else proceso.kill(senal);
   await fin;
   // Tras un cierre brusco (en Windows siempre lo es), MongoDB tarda un momento en soltar los archivos
   if (senal === 'SIGKILL' || process.platform === 'win32') await esperar(5000);

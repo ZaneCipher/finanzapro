@@ -5,6 +5,7 @@
   "description": "Finanzas personales y metas de ahorro",
   "scripts": {
     "start": "node iniciar.js",
+    "clave": "node iniciar.js clave",
     "test": "node pruebas/arranque.js"
   },
   "engines": { "node": ">=20.19" }

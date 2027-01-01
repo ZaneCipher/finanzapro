@@ -1,5 +1,6 @@
 // Arranca FinanzaPro completo en esta computadora: instala lo necesario, prepara la base de datos
 // y abre la aplicación. Uso: npm start
+// Para recuperar el acceso a una cuenta: npm run clave
 // Todo queda en esta computadora: los datos se guardan aquí y no se puede entrar desde otra.
 const { spawn, spawnSync } = require('child_process');
 const crypto = require('crypto');
@@ -158,9 +159,25 @@ async function yaAbierto() {
   }
 }
 
+// Quien tiene la carpeta ya tiene los datos, así que aquí no hace falta la contraseña anterior
+async function nuevaClave() {
+  const User = require('./backend/models/User');
+  const rl = require('readline/promises').createInterface({ input: process.stdin, output: process.stdout });
+  const email = (await rl.question('\nEmail de tu cuenta: ')).trim().toLowerCase();
+  rl.close();
+  const user = await User.findOne({ email });
+  if (!user) return console.log('No hay ninguna cuenta con ese email en esta computadora.');
+  const clave = crypto.randomBytes(9).toString('base64url');
+  user.cambiarClave(clave);
+  await user.save();
+  console.log(`\nTu contraseña nueva es: ${clave}\nEntra con ella y cámbiala en Cuenta.`);
+}
+
 async function main() {
+  const recuperar = process.argv[2] === 'clave';
   fs.mkdirSync(DATOS, { recursive: true });
   const abierto = await yaAbierto();
+  if (abierto && recuperar) throw new Error('la aplicación está abierta. Ciérrala con Ctrl+C y repite el comando');
   if (abierto) {
     console.log(`FinanzaPro ya está abierto en ${abierto}`);
     return abrir(abierto);
@@ -174,6 +191,13 @@ async function main() {
 
   const mongoose = require('./backend/node_modules/mongoose');
   await require('./backend/config/db')();
+  if (recuperar) {
+    await nuevaClave();
+    await mongoose.disconnect();
+    await mongo.detener();
+    process.exit(0);
+  }
+
   const server = await escuchar(require('./backend/app'), Number(process.env.PORT) || 3000);
   const url = `http://localhost:${server.address().port}`;
   fs.writeFileSync(SERVIDOR, JSON.stringify({ url }));

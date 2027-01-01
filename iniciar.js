@@ -1,0 +1,185 @@
+// Arranca FinanzaPro completo en esta computadora: instala lo necesario, prepara la base de datos
+// y abre la aplicación. Uso: npm start
+// Todo queda en esta computadora: los datos se guardan aquí y no se puede entrar desde otra.
+const { spawn, spawnSync } = require('child_process');
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+
+const en = (...p) => path.join(__dirname, ...p);
+const DATOS = path.resolve(process.env.FINANZAPRO_DATOS || en('datos'));
+const SERVIDOR = path.join(DATOS, 'servidor.json');
+// Los datos guardados dependen de esta versión: antes de subirla hay que comprobar que los abre.
+const MONGODB = '8.3.16';
+const REPLICA = 'finanzapro';
+
+const [mayor, menor] = process.versions.node.split('.').map(Number);
+if (mayor < 20 || (mayor === 20 && menor < 19)) {
+  console.error(`FinanzaPro necesita Node.js 20.19 o superior y tienes ${process.versions.node}. Descárgalo en https://nodejs.org`);
+  process.exit(1);
+}
+
+function npm(carpeta, args, env) {
+  const cli = process.env.npm_execpath || '';
+  const opciones = { cwd: en(carpeta), stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, ...env } };
+  const r = cli.endsWith('npm-cli.js')
+    ? spawnSync(process.execPath, [cli, ...args], opciones)
+    : spawnSync(`npm ${args.join(' ')}`, { ...opciones, shell: true });
+  if (r.status !== 0) throw new Error(`No se pudo completar "npm ${args.join(' ')}" en ${carpeta}. Revisa tu conexión a internet.`);
+}
+
+// Huella del contenido, para repetir un paso solo cuando cambian los archivos de los que depende
+function huella(rutas) {
+  const hash = crypto.createHash('sha256').update(process.platform + process.arch);
+  const agregar = (ruta) => {
+    if (fs.statSync(ruta).isDirectory()) fs.readdirSync(ruta).sort().forEach((f) => agregar(path.join(ruta, f)));
+    else hash.update(path.relative(__dirname, ruta)).update(fs.readFileSync(ruta));
+  };
+  rutas.forEach(agregar);
+  return hash.digest('hex');
+}
+
+function siCambio(marca, rutas, aviso, hacer) {
+  const actual = huella(rutas);
+  if (fs.existsSync(marca) && fs.readFileSync(marca, 'utf8') === actual) return;
+  console.log(aviso);
+  hacer();
+  fs.writeFileSync(marca, actual);
+}
+
+function prepararPrograma() {
+  const instalar = ['ci', '--no-audit', '--no-fund', '--loglevel=error'];
+  siCambio(en('backend/node_modules/.finanzapro'), [en('backend/package-lock.json')], 'Instalando el servidor…', () =>
+    npm('backend', instalar, { MONGOMS_DISABLE_POSTINSTALL: '1' }));
+
+  const web = ['src', 'index.html', 'package-lock.json', 'vite.config.js', 'tailwind.config.js', 'postcss.config.js'];
+  siCambio(en('frontend/dist/.finanzapro'), web.map((f) => en('frontend', f)), 'Preparando la interfaz…', () => {
+    npm('frontend', instalar);
+    npm('frontend', ['run', 'build'], { VITE_API_URL: '/api' });
+  });
+}
+
+// La clave que firma las sesiones se crea una vez y se queda en esta computadora
+function claveLocal() {
+  const archivo = path.join(DATOS, 'clave.txt');
+  if (!fs.existsSync(archivo)) fs.writeFileSync(archivo, crypto.randomBytes(48).toString('hex'), { mode: 0o600 });
+  return fs.readFileSync(archivo, 'utf8').trim();
+}
+
+// MongoDB exige un "replica set" para guardar un abono y su meta a la vez, aunque haya un solo servidor.
+// El puerto cambia en cada arranque, así que también hay que actualizar la dirección guardada.
+async function activarReplica(uri, host) {
+  const { MongoClient } = require('./backend/node_modules/mongodb');
+  const cliente = await MongoClient.connect(uri, { directConnection: true });
+  try {
+    const admin = cliente.db('admin');
+    const anterior = await admin.command({ replSetGetConfig: 1 }).catch((err) => {
+      if (err.codeName === 'NotYetInitialized') return null;
+      throw err;
+    });
+    if (anterior) {
+      const { config } = anterior;
+      config.version += 1;
+      config.members[0].host = host;
+      await admin.command({ replSetReconfig: config, force: true });
+    } else {
+      await admin.command({ replSetInitiate: { _id: REPLICA, members: [{ _id: 0, host }] } });
+    }
+    for (let i = 0; i < 300; i++) {
+      if ((await admin.command({ hello: 1 })).isWritablePrimary) return;
+      await new Promise((ok) => setTimeout(ok, 100));
+    }
+    throw new Error('la base de datos tardó demasiado en responder');
+  } finally {
+    await cliente.close();
+  }
+}
+
+async function baseLocal() {
+  const dbPath = path.join(DATOS, 'mongodb');
+  fs.mkdirSync(dbPath, { recursive: true });
+  const { MongoMemoryServer } = require('./backend/node_modules/mongodb-memory-server');
+  console.log(fs.existsSync(en('.mongodb')) ? 'Abriendo la base de datos…' : 'Descargando MongoDB (solo la primera vez)…');
+  const mongo = await MongoMemoryServer.create({
+    instance: { dbPath, storageEngine: 'wiredTiger', ip: '127.0.0.1', replSet: REPLICA },
+    binary: { version: MONGODB, downloadDir: en('.mongodb') },
+  });
+  const host = `127.0.0.1:${mongo.instanceInfo.port}`;
+  await activarReplica(`mongodb://${host}`, host);
+  return {
+    uri: `mongodb://${host}/finanzapro?replicaSet=${REPLICA}`,
+    // doCleanup: false conserva los datos guardados
+    detener: () => mongo.stop({ doCleanup: false }),
+  };
+}
+
+// Solo acepta conexiones de esta computadora. Si el puerto está ocupado, prueba los siguientes.
+function escuchar(app, puerto, intentos = 20) {
+  return new Promise((ok, mal) => {
+    const server = app.listen(puerto, '127.0.0.1');
+    server.once('listening', () => ok(server));
+    server.once('error', (err) =>
+      err.code === 'EADDRINUSE' && intentos > 0 ? ok(escuchar(app, puerto + 1, intentos - 1)) : mal(err));
+  });
+}
+
+function abrir(url) {
+  if (process.env.NO_ABRIR) return;
+  const [cmd, args] = { win32: ['cmd', ['/c', 'start', '""', url]], darwin: ['open', [url]] }[process.platform] || ['xdg-open', [url]];
+  spawn(cmd, args, { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
+}
+
+async function yaAbierto() {
+  try {
+    const { url } = JSON.parse(fs.readFileSync(SERVIDOR, 'utf8'));
+    const res = await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(2000) });
+    return (await res.json()).app === 'finanzapro' ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+async function main() {
+  fs.mkdirSync(DATOS, { recursive: true });
+  const abierto = await yaAbierto();
+  if (abierto) {
+    console.log(`FinanzaPro ya está abierto en ${abierto}`);
+    return abrir(abierto);
+  }
+
+  prepararPrograma();
+  const mongo = await baseLocal();
+  process.env.MONGO_URI = mongo.uri;
+  process.env.JWT_SECRET = claveLocal();
+  process.env.WEB_DIR = en('frontend/dist');
+
+  const mongoose = require('./backend/node_modules/mongoose');
+  await require('./backend/config/db')();
+  const server = await escuchar(require('./backend/app'), Number(process.env.PORT) || 3000);
+  const url = `http://localhost:${server.address().port}`;
+  fs.writeFileSync(SERVIDOR, JSON.stringify({ url }));
+
+  let cerrando = false;
+  const cerrar = async () => {
+    if (cerrando) return;
+    cerrando = true;
+    console.log('\nCerrando…');
+    fs.rmSync(SERVIDOR, { force: true });
+    server.close();
+    server.closeAllConnections();
+    await mongoose.disconnect().catch(() => {});
+    await mongo.detener().catch(() => {});
+    process.exit(0);
+  };
+  ['SIGINT', 'SIGTERM', 'SIGHUP'].forEach((s) => process.on(s, cerrar));
+
+  console.log(`\nFinanzaPro está listo en ${url}`);
+  console.log(`Tus datos se guardan solo en esta computadora: ${DATOS}`);
+  console.log('Para cerrarlo, pulsa Ctrl+C.');
+  abrir(url);
+}
+
+main().catch((err) => {
+  console.error(`\nNo se pudo iniciar FinanzaPro: ${err.message}`);
+  process.exit(1);
+});

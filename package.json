@@ -1,0 +1,11 @@
+{
+  "name": "finanzapro",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Finanzas personales y metas de ahorro",
+  "scripts": {
+    "start": "node iniciar.js",
+    "test": "node pruebas/arranque.js"
+  },
+  "engines": { "node": ">=20.19" }
+}

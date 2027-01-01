@@ -9,11 +9,13 @@ Anota lo que entra y lo que sale, ponle límite a tus gastos y ahorra para lo qu
 - **Fijos de cada mes:** sueldo, alquiler o internet se registran solos en su fecha. Si la aplicación estaba cerrada, se ponen al día al abrirla.
 - **Presupuestos:** un límite mensual por categoría, con aviso al llegar al 80 % y al pasarte.
 - **Metas de ahorro:** cuánto falta y cuánto guardar al mes para llegar a tiempo.
+- **Dinero con interés:** registra lo que tienes en un banco o una aplicación con su porcentaje anual, agrega o quita dinero cuando quieras, y mira cuánto llevas ganado y cuánto tendrías en 1, 5, 10 o 20 años.
 - **A tu gusto:** modo claro y oscuro, celular o computadora, y varias monedas.
 
 <details>
-<summary>Modo oscuro y celular</summary>
+<summary>Más capturas: interés, modo oscuro y celular</summary>
 
+![Dinero con interés y su proyección](docs/interes.png)
 ![Modo oscuro](docs/resumen-oscuro.png)
 ![En el celular](docs/celular.png)
 </details>
@@ -107,7 +109,7 @@ Para desarrollo con Vite añade `http://localhost:5173` a `CORS_ORIGIN` (ya est�
 cd backend && npm install && npm test
 ```
 
-Las del servidor levantan la API con una base MongoDB temporal, así que no usan `.env` ni tocan datos reales. La primera vez se descarga MongoDB. Cubren metas y abonos, presupuestos, movimientos fijos, búsqueda y exportación, el inicio de sesión y que nadie vea datos ajenos. `npm test` en la carpeta principal prueba la instalación completa: abre la aplicación, guarda datos, la cierra y comprueba que siguen ahí. GitHub ejecuta todo con cada cambio, en Windows, macOS y Linux.
+Las del servidor levantan la API con una base MongoDB temporal, así que no usan `.env` ni tocan datos reales. La primera vez se descarga MongoDB. Cubren metas y abonos, presupuestos, interés, movimientos fijos, búsqueda y exportación, el inicio de sesión y que nadie vea datos ajenos. `npm test` en la carpeta principal prueba la instalación completa: abre la aplicación, guarda datos, la cierra y comprueba que siguen ahí. GitHub ejecuta todo con cada cambio, en Windows, macOS y Linux.
 
 ## API REST (todas las rutas, salvo auth, requieren `Authorization: Bearer <token>`)
 
@@ -128,6 +130,11 @@ Las del servidor levantan la API con una base MongoDB temporal, así que no usan
 | GET / POST | `/api/goals` | Listar / crear metas |
 | PUT / DELETE | `/api/goals/:id` | Editar / eliminar meta |
 | POST | `/api/goals/:id/contribute` | Abonar `{ monto, registrarMovimiento, fecha }` |
+| GET / POST | `/api/savings` | Listar con su valor de hoy / crear un ahorro con interés (`nombre`, `tasa`, `pago`, `monto`, `fecha`) |
+| PUT / DELETE | `/api/savings/:id` | Editar (`tasaDesde`: `hoy` o `inicio`) / eliminar |
+| POST | `/api/savings/:id/movimientos` | `{ tipo: agregar o quitar, monto, fecha }` |
+| DELETE | `/api/savings/:id/movimientos/:movId` | Eliminar un movimiento y recalcular |
+| GET | `/api/savings/:id/proyeccion?anios=&plan=` | Valor futuro agregando (o quitando, si `plan` es negativo) esa cantidad cada mes |
 | GET | `/api/dashboard?mes=&anio=` | KPIs, evolución de seis meses, gastos por categoría, avisos, metas activas, últimos movimientos |
 
 ## Reglas de negocio y seguridad
@@ -137,6 +144,7 @@ Las del servidor levantan la API con una base MongoDB temporal, así que no usan
 - **Intentos de inicio de sesión:** tras 10 fallos en una cuenta, o 50 desde una misma IP, hay que esperar 15 minutos. El conteo está en memoria: se reinicia con el servidor y no se comparte entre varias copias de la API.
 - **Abonos a metas:** incrementan `montoActual`. Si marcas "registrar movimiento", se crea un egreso (categoría *Otros*) vinculado a la meta. Ese egreso **reduce el Balance total** pero **no cuenta como gasto del mes** ni aparece en el desglose por categoría. Si editas o borras ese movimiento, la meta se corrige en la misma transacción. Las transacciones de MongoDB requieren un *replica set*; Atlas ya lo es.
 - **Progreso y estado** de cada meta se calculan en el backend (`progreso`, `estado`: *En progreso* / *Completada*).
+- **Dinero con interés:** se calcula día por día (`backend/utils/interes.js`), con la tasa vigente en cada fecha y un año de 365 días. Cambiar la tasa no altera lo ya ganado, y no se puede quitar más de lo que había. Es una estimación sin impuestos ni comisiones y no afecta al balance.
 - **Total ahorrado** = suma de `montoActual` de todas las metas.
 - Las fechas se guardan en UTC a medianoche para evitar desfases por zona horaria.
 

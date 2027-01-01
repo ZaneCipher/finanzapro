@@ -3,6 +3,7 @@ import { CATEGORIAS_EGRESO, CATEGORIAS_INGRESO } from '../utils/constants.js';
 import { todayInput, toInputDate } from '../utils/format.js';
 import useSubmit from '../hooks/useSubmit.js';
 import ErrorAlert from './ErrorAlert.jsx';
+import Segmented from './Segmented.jsx';
 import FormActions from './FormActions.jsx';
 
 // Sirve para movimientos normales y fijos. onSubmit recibe los datos y si se repite cada mes.
@@ -29,19 +30,7 @@ export default function TransactionForm({ initial, recurring = false, onSubmit, 
       {initial?.meta ? (
         <p className="rounded-lg bg-soft px-3 py-2.5 text-sm">Es un abono a una meta. Si cambias el monto, también cambia lo ahorrado en ella.</p>
       ) : (
-        <div className="grid grid-cols-2 gap-1 rounded-lg bg-soft p-1" role="group" aria-label="Tipo de movimiento">
-          {[['egreso', 'Gasto'], ['ingreso', 'Ingreso']].map(([tipo, label]) => (
-            <button
-              key={tipo}
-              type="button"
-              onClick={() => setTipo(tipo)}
-              aria-pressed={form.tipo === tipo}
-              className={`rounded-md py-2 text-sm font-bold transition-colors ${form.tipo === tipo ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented label="Tipo de movimiento" options={[['egreso', 'Gasto'], ['ingreso', 'Ingreso']]} value={form.tipo} onChange={setTipo} />
       )}
 
       <div className="grid grid-cols-2 gap-3">

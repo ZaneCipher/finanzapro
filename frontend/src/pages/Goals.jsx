@@ -3,6 +3,7 @@ import { PiggyBank, Plus } from 'lucide-react';
 import api, { getErrorMessage } from '../services/api.js';
 import useLoad from '../hooks/useLoad.js';
 import PageHeader from '../components/PageHeader.jsx';
+import Tabs, { AHORRO_TABS } from '../components/Tabs.jsx';
 import Modal from '../components/Modal.jsx';
 import GoalCard from '../components/GoalCard.jsx';
 import GoalForm from '../components/GoalForm.jsx';
@@ -46,9 +47,10 @@ export default function Goals() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Metas de ahorro" subtitle="Define cuánto quieres ahorrar y para cuándo.">
+      <PageHeader title="Ahorro" subtitle="Define cuánto quieres ahorrar y para cuándo.">
         <button onClick={() => setModal({ type: 'form', goal: null })} className="btn-primary"><Plus className="h-4 w-4" aria-hidden="true" /> Nueva meta</button>
       </PageHeader>
+      <Tabs label="Ahorro" items={AHORRO_TABS} />
 
       <ErrorAlert message={error} onRetry={load} />
       {loading && !goals && <Spinner label="Cargando metas…" />}

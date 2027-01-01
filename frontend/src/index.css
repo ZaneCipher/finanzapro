@@ -3,7 +3,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Colores por su función. Cada tema define los suyos. in / out son ingresos y gastos en los gráficos. */
+/* Colores por su función. Cada tema define los suyos. in, out y gain son ingresos, gastos e interés en los gráficos. */
 :root {
   color-scheme: light;
   --page: 240 246 243;
@@ -21,6 +21,7 @@
   --accent: 245 190 80;
   --in: 26 156 123;
   --out: 226 112 63;
+  --gain: 183 121 31;
   --good: 15 107 82;
   --good-soft: 220 241 233;
   --warn: 133 84 0;
@@ -44,6 +45,7 @@
   --on-primary: 5 32 25;
   --in: 47 174 138;
   --out: 232 120 79;
+  --gain: 201 138 18;
   --good: 98 211 176;
   --good-soft: 21 62 52;
   --warn: 246 196 96;

@@ -8,7 +8,7 @@ const links = [
   { to: '/', label: 'Resumen', icon: LayoutDashboard, end: true },
   { to: '/movimientos', label: 'Movimientos', icon: ArrowLeftRight },
   { to: '/presupuestos', label: 'Presupuestos', icon: Gauge },
-  { to: '/metas', label: 'Metas', icon: PiggyBank },
+  { to: '/metas', label: 'Ahorro', icon: PiggyBank },
   { to: '/cuenta', label: 'Cuenta', icon: UserRound },
 ];
 

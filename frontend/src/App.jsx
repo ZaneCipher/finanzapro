@@ -6,6 +6,7 @@ import Register from './pages/Register.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Transactions from './pages/Transactions.jsx';
 import Goals from './pages/Goals.jsx';
+import Interest from './pages/Interest.jsx';
 import Budgets from './pages/Budgets.jsx';
 import Account from './pages/Account.jsx';
 import { useAuth } from './context/AuthContext.jsx';
@@ -27,6 +28,7 @@ export default function App() {
         <Route path="/movimientos/fijos" element={<Transactions />} />
         <Route path="/presupuestos" element={<Budgets />} />
         <Route path="/metas" element={<Goals />} />
+        <Route path="/metas/interes" element={<Interest />} />
         <Route path="/cuenta" element={<Account />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

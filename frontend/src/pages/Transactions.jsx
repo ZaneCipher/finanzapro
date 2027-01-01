@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { ArrowLeftRight, Download, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import api, { getErrorMessage } from '../services/api.js';
 import { downloadCsv, saveNewTransaction } from '../services/transactions.js';
@@ -7,6 +7,7 @@ import useLoad from '../hooks/useLoad.js';
 import { formatDay, formatMoney } from '../utils/format.js';
 import { TODAS_LAS_CATEGORIAS } from '../utils/constants.js';
 import PageHeader from '../components/PageHeader.jsx';
+import Tabs from '../components/Tabs.jsx';
 import MonthPicker from '../components/MonthPicker.jsx';
 import Modal from '../components/Modal.jsx';
 import TransactionForm from '../components/TransactionForm.jsx';
@@ -17,9 +18,6 @@ import ErrorAlert from '../components/ErrorAlert.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 
 const SIN_FILTROS = { q: '', tipo: '', categoria: '', mes: '' };
-
-const tabClass = ({ isActive }) =>
-  `-mb-px border-b-2 px-1 pb-3 text-sm font-bold ${isActive ? 'border-primary text-ink' : 'border-transparent text-muted hover:text-ink'}`;
 
 function TransactionList({ version }) {
   const [filters, setFilters] = useState(SIN_FILTROS);
@@ -162,10 +160,7 @@ export default function Transactions() {
         <button onClick={() => setAdding(true)} className="btn-primary"><Plus className="h-4 w-4" aria-hidden="true" /> {recurring ? 'Nuevo fijo' : 'Nuevo movimiento'}</button>
       </PageHeader>
 
-      <nav className="flex gap-6 border-b border-line" aria-label="Movimientos">
-        <NavLink to="/movimientos" end className={tabClass}>Todos</NavLink>
-        <NavLink to="/movimientos/fijos" className={tabClass}>Fijos de cada mes</NavLink>
-      </nav>
+      <Tabs label="Movimientos" items={[['/movimientos', 'Todos'], ['/movimientos/fijos', 'Fijos de cada mes']]} />
 
       {recurring ? <RecurringList version={version} /> : <TransactionList version={version} />}
 

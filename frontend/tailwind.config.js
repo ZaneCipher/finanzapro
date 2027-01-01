@@ -1,5 +1,5 @@
 const token = (name) => `rgb(var(--${name}) / <alpha-value>)`;
-const tokens = ['page', 'surface', 'soft', 'line', 'ink', 'muted', 'brand', 'brand-soft', 'on-brand', 'primary', 'primary-strong', 'on-primary', 'accent', 'in', 'out', 'good', 'good-soft', 'warn', 'warn-soft', 'bad', 'bad-soft'];
+const tokens = ['page', 'surface', 'soft', 'line', 'ink', 'muted', 'brand', 'brand-soft', 'on-brand', 'primary', 'primary-strong', 'on-primary', 'accent', 'in', 'out', 'gain', 'good', 'good-soft', 'warn', 'warn-soft', 'bad', 'bad-soft'];
 
 /** @type {import('tailwindcss').Config} */
 export default {

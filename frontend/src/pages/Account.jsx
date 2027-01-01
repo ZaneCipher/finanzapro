@@ -5,6 +5,7 @@ import useSubmit from '../hooks/useSubmit.js';
 import useTheme from '../hooks/useTheme.js';
 import { MONEDAS, formatMoney, getCurrency, setCurrency } from '../utils/format.js';
 import PageHeader from '../components/PageHeader.jsx';
+import Segmented from '../components/Segmented.jsx';
 import FormActions from '../components/FormActions.jsx';
 import ErrorAlert from '../components/ErrorAlert.jsx';
 
@@ -81,17 +82,10 @@ export default function Account() {
       <Section title="Tus datos"><NameForm /></Section>
       <Section title="Apariencia" text="Se guarda en este navegador.">
         <div className="space-y-5">
-          <fieldset>
-            <legend className="label">Tema</legend>
-            <div className="grid grid-cols-3 gap-1 rounded-lg bg-soft p-1">
-              {TEMAS.map(([value, label]) => (
-                <button key={value} type="button" onClick={() => setTheme(value)} aria-pressed={theme === value}
-                  className={`rounded-md py-2 text-sm font-bold transition-colors ${theme === value ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'}`}>
-                  {label}
-                </button>
-              ))}
-            </div>
-          </fieldset>
+          <div>
+            <p className="label">Tema</p>
+            <Segmented label="Tema" options={TEMAS} value={theme} onChange={setTheme} />
+          </div>
           <div>
             <label htmlFor="moneda" className="label">Moneda</label>
             <select id="moneda" className="input" value={moneda} onChange={(e) => { setCurrency(e.target.value); setMoneda(e.target.value); }}>

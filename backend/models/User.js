@@ -18,6 +18,8 @@ const userSchema = new mongoose.Schema(
       minlength: [8, 'La contraseña debe tener al menos 8 caracteres'],
       select: false,
     },
+    // Las sesiones abiertas antes de este momento dejan de valer
+    claveCambiada: { type: Date },
   },
   { timestamps: true }
 );
@@ -26,6 +28,12 @@ userSchema.pre('save', async function () {
   if (!this.isModified('password')) return;
   this.password = await bcrypt.hash(this.password, 10);
 });
+
+// El token guarda segundos enteros, así que el momento del cambio también
+userSchema.methods.cambiarClave = function (nueva) {
+  this.password = nueva;
+  this.claveCambiada = new Date(Math.floor(Date.now() / 1000) * 1000);
+};
 
 userSchema.methods.matchPassword = function (plain) {
   return bcrypt.compare(plain, this.password);

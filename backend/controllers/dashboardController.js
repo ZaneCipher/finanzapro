@@ -1,50 +1,61 @@
 const Transaction = require('../models/Transaction');
 const Goal = require('../models/Goal');
 const asyncHandler = require('../middleware/asyncHandler');
+const { registrarPendientes } = require('../services/fijos');
+const { presupuestosDelMes } = require('./budgetController');
+const { rangoMes, mesPedido, periodoDe } = require('../utils/fechas');
+
+const MESES_EVOLUCION = 6;
 
 exports.getDashboard = asyncHandler(async (req, res) => {
-  const now = new Date();
-  const anio = parseInt(req.query.anio, 10) || now.getUTCFullYear();
-  const mes = parseInt(req.query.mes, 10) || now.getUTCMonth() + 1;
-  const inicio = new Date(Date.UTC(anio, mes - 1, 1));
-  const fin = new Date(Date.UTC(anio, mes, 1));
   const usuario = req.user._id;
+  const { anio, mes } = mesPedido(req.query);
+  await registrarPendientes(usuario);
 
-  const [totales, mensual, categorias, metas, recientes] = await Promise.all([
+  const fin = rangoMes(anio, mes).$lt;
+  const inicioEvolucion = new Date(Date.UTC(anio, mes - MESES_EVOLUCION, 1));
+
+  const [totales, porMes, presupuestos, metas, recientes] = await Promise.all([
     Transaction.aggregate([{ $match: { usuario } }, { $group: { _id: '$tipo', total: { $sum: '$monto' } } }]),
     // Los abonos a metas (meta != null) no cuentan como gasto del mes
     Transaction.aggregate([
-      { $match: { usuario, fecha: { $gte: inicio, $lt: fin }, meta: null } },
-      { $group: { _id: '$tipo', total: { $sum: '$monto' } } },
+      { $match: { usuario, meta: null, fecha: { $gte: inicioEvolucion, $lt: fin } } },
+      { $group: { _id: { periodo: { $dateToString: { format: '%Y-%m', date: '$fecha' } }, tipo: '$tipo' }, total: { $sum: '$monto' } } },
     ]),
-    Transaction.aggregate([
-      { $match: { usuario, tipo: 'egreso', fecha: { $gte: inicio, $lt: fin }, meta: null } },
-      { $group: { _id: '$categoria', total: { $sum: '$monto' } } },
-      { $sort: { total: -1 } },
-    ]),
+    presupuestosDelMes(usuario, { anio, mes }),
     Goal.find({ usuario }).sort({ fechaLimite: 1 }),
     Transaction.find({ usuario }).sort({ fecha: -1, createdAt: -1 }).limit(5),
   ]);
 
-  const sum = (arr, tipo) => arr.find((t) => t._id === tipo)?.total || 0;
-  const ingresosMes = sum(mensual, 'ingreso');
-  const gastosMes = sum(mensual, 'egreso');
-  const totalAhorrado = metas.reduce((acc, g) => acc + g.montoActual, 0);
+  const sum = (tipo) => totales.find((t) => t._id === tipo)?.total || 0;
+  const delMes = (periodo, tipo) => porMes.find((t) => t._id.periodo === periodo && t._id.tipo === tipo)?.total || 0;
+  const evolucion = Array.from({ length: MESES_EVOLUCION }, (_, i) => {
+    const periodo = periodoDe(new Date(Date.UTC(anio, mes - MESES_EVOLUCION + i, 1)));
+    return { periodo, ingresos: delMes(periodo, 'ingreso'), gastos: delMes(periodo, 'egreso') };
+  });
+  const actual = evolucion.at(-1);
+  const anterior = evolucion.at(-2);
 
   res.json({
     periodo: { mes, anio },
     kpis: {
-      balanceTotal: sum(totales, 'ingreso') - sum(totales, 'egreso'),
-      ingresosMes,
-      gastosMes,
-      totalAhorrado,
+      balanceTotal: sum('ingreso') - sum('egreso'),
+      ingresosMes: actual.ingresos,
+      gastosMes: actual.gastos,
+      gastosMesAnterior: anterior.gastos,
+      totalAhorrado: metas.reduce((acc, g) => acc + g.montoActual, 0),
     },
-    gastosPorCategoria: categorias.map((c) => ({
-      categoria: c._id,
-      total: c.total,
-      porcentaje: gastosMes > 0 ? Math.round((c.total / gastosMes) * 1000) / 10 : 0,
-    })),
-    metasActivas: metas.filter((g) => g.montoActual < g.montoObjetivo).slice(0, 4).map((g) => g.toJSON()),
+    evolucion,
+    gastosPorCategoria: presupuestos
+      .filter((p) => p.gastado > 0)
+      .sort((a, b) => b.gastado - a.gastado)
+      .map((p) => ({
+        categoria: p.categoria,
+        total: p.gastado,
+        porcentaje: actual.gastos > 0 ? Math.round((p.gastado / actual.gastos) * 1000) / 10 : 0,
+      })),
+    avisos: presupuestos.filter((p) => p.estado === 'superado' || p.estado === 'cerca'),
+    metasActivas: metas.filter((g) => g.montoActual < g.montoObjetivo).slice(0, 3).map((g) => g.toJSON()),
     totalMetas: metas.length,
     recientes,
   });

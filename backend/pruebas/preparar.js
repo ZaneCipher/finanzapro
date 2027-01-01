@@ -17,7 +17,9 @@ exports.iniciar = async () => {
       headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
       body: body && JSON.stringify(body),
     });
-    return { status: res.status, data: await res.json() };
+    const texto = await res.text();
+    const esJson = res.headers.get('content-type')?.includes('json');
+    return { status: res.status, data: esJson ? JSON.parse(texto) : texto };
   };
 
   let n = 0;

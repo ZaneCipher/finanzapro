@@ -24,4 +24,12 @@ const registro = limiter({
   message: { message: 'Se crearon demasiadas cuentas desde esta conexión. Prueba más tarde.' },
 });
 
-module.exports = { limitLogin: [loginPorIp, loginPorCuenta], limitRegister: registro };
+const cambioClave = limiter({
+  windowMs: QUINCE_MINUTOS,
+  limit: 10,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => String(req.user._id),
+  message,
+});
+
+module.exports = { limitLogin: [loginPorIp, loginPorCuenta], limitRegister: registro, limitPassword: cambioClave };

@@ -20,6 +20,10 @@ const protect = asyncHandler(async (req, res, next) => {
     res.status(401);
     throw new Error('El usuario de este token ya no existe');
   }
+  if (user.claveCambiada && decoded.iat * 1000 < user.claveCambiada.getTime()) {
+    res.status(401);
+    throw new Error('La contraseña cambió. Inicia sesión nuevamente');
+  }
   req.user = user;
   next();
 });

@@ -7,6 +7,16 @@ const signToken = (id) =>
 
 const publicUser = (u) => ({ id: u._id, nombre: u.nombre, email: u.email });
 
+const validarClave = (password, res) => {
+  let error;
+  if (password.length < 8) error = 'La contraseña debe tener al menos 8 caracteres';
+  // bcrypt ignora lo que pasa de 72 bytes
+  else if (Buffer.byteLength(password) > 72) error = 'La contraseña es demasiado larga';
+  if (!error) return;
+  res.status(400);
+  throw new Error(error);
+};
+
 exports.register = asyncHandler(async (req, res) => {
   const nombre = String(req.body.nombre || '').trim();
   const email = String(req.body.email || '').trim().toLowerCase();
@@ -16,15 +26,7 @@ exports.register = asyncHandler(async (req, res) => {
     res.status(400);
     throw new Error('Nombre, email y contraseña son obligatorios');
   }
-  if (password.length < 8) {
-    res.status(400);
-    throw new Error('La contraseña debe tener al menos 8 caracteres');
-  }
-  // bcrypt ignora lo que pasa de 72 bytes
-  if (Buffer.byteLength(password) > 72) {
-    res.status(400);
-    throw new Error('La contraseña es demasiado larga');
-  }
+  validarClave(password, res);
   if (await User.findOne({ email })) {
     res.status(409);
     throw new Error('Ya existe una cuenta con ese email');
@@ -46,4 +48,24 @@ exports.login = asyncHandler(async (req, res) => {
 
 exports.me = asyncHandler(async (req, res) => {
   res.json({ user: publicUser(req.user) });
+});
+
+exports.updateMe = asyncHandler(async (req, res) => {
+  req.user.nombre = String(req.body.nombre || '');
+  await req.user.save();
+  res.json({ user: publicUser(req.user) });
+});
+
+// Cierra las demás sesiones y devuelve un token nuevo para esta
+exports.changePassword = asyncHandler(async (req, res) => {
+  const nueva = String(req.body.nueva || '');
+  validarClave(nueva, res);
+  const user = await User.findById(req.user._id).select('+password');
+  if (!(await user.matchPassword(String(req.body.actual || '')))) {
+    res.status(400);
+    throw new Error('La contraseña actual no es correcta');
+  }
+  user.cambiarClave(nueva);
+  await user.save();
+  res.json({ token: signToken(user._id), user: publicUser(user) });
 });

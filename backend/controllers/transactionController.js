@@ -2,12 +2,30 @@ const mongoose = require('mongoose');
 const Goal = require('../models/Goal');
 const Transaction = require('../models/Transaction');
 const asyncHandler = require('../middleware/asyncHandler');
+const { registrarPendientes } = require('../services/fijos');
+
+const MAXIMO = 500;
+
+// Busca sin distinguir mayúsculas ni tildes, tratando el texto como texto y no como expresión regular
+const VARIANTES = { a: '[aá]', e: '[eé]', i: '[ií]', o: '[oó]', u: '[uúü]', n: '[nñ]' };
+const patron = (texto) =>
+  texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/[aeioun]/g, (l) => VARIANTES[l]);
 
 const buildFilter = (req) => {
   const filter = { usuario: req.user._id };
-  const { tipo, categoria, mes, anio } = req.query;
+  const { tipo, categoria, mes, anio, q } = req.query;
   if (tipo) filter.tipo = String(tipo);
   if (categoria) filter.categoria = String(categoria);
+  const texto = String(q || '').trim().slice(0, 100);
+  if (texto) {
+    const busqueda = { $regex: patron(texto), $options: 'i' };
+    filter.$or = [{ descripcion: busqueda }, { categoria: busqueda }];
+  }
   const y = parseInt(anio, 10);
   if (!Number.isNaN(y)) {
     const m = parseInt(mes, 10);
@@ -30,14 +48,32 @@ const pick = (body) => {
 };
 
 exports.list = asyncHandler(async (req, res) => {
+  await registrarPendientes(req.user._id);
   const filter = buildFilter(req);
   const [transacciones, totales] = await Promise.all([
-    Transaction.find(filter).sort({ fecha: -1, createdAt: -1 }).limit(500),
-    Transaction.aggregate([{ $match: filter }, { $group: { _id: '$tipo', total: { $sum: '$monto' } } }]),
+    Transaction.find(filter).sort({ fecha: -1, createdAt: -1 }).limit(MAXIMO),
+    Transaction.aggregate([{ $match: filter }, { $group: { _id: '$tipo', total: { $sum: '$monto' }, cantidad: { $sum: 1 } } }]),
   ]);
   const ingresos = totales.find((t) => t._id === 'ingreso')?.total || 0;
   const egresos = totales.find((t) => t._id === 'egreso')?.total || 0;
-  res.json({ transacciones, resumen: { ingresos, egresos, balance: ingresos - egresos } });
+  const cantidad = totales.reduce((n, t) => n + t.cantidad, 0);
+  res.json({ transacciones, cantidad, resumen: { ingresos, egresos, balance: ingresos - egresos } });
+});
+
+// Celda de CSV. Un texto que empieza con =, +, - o @ se ejecutaría como fórmula en Excel: se neutraliza.
+const celda = (valor) => {
+  const texto = String(valor ?? '');
+  return `"${(/^[=+\-@\t\r]/.test(texto) ? `'${texto}` : texto).replace(/"/g, '""')}"`;
+};
+
+// Punto y coma, coma decimal y BOM: así lo abre bien Excel en español
+exports.exportar = asyncHandler(async (req, res) => {
+  await registrarPendientes(req.user._id);
+  const filas = ['Fecha;Tipo;Categoría;Descripción;Monto'];
+  for await (const t of Transaction.find(buildFilter(req)).sort({ fecha: 1, createdAt: 1 }).lean().cursor()) {
+    filas.push([t.fecha.toISOString().slice(0, 10), t.tipo === 'ingreso' ? 'Ingreso' : 'Gasto', celda(t.categoria), celda(t.descripcion), t.monto.toFixed(2).replace('.', ',')].join(';'));
+  }
+  res.type('text/csv; charset=utf-8').attachment('movimientos.csv').send(`\uFEFF${filas.join('\r\n')}\r\n`);
 });
 
 exports.create = asyncHandler(async (req, res) => {

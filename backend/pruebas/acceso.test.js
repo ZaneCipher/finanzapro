@@ -41,3 +41,23 @@ test('tras 10 fallos se bloquea esa cuenta, sin afectar a las demás', async () 
   assert.match(bloqueado.data.message, /Demasiados intentos/);
   assert.equal((await entrar(otra.email, 'clave-de-prueba')).status, 200);
 });
+
+test('cambiar la contraseña exige la actual y cierra las demás sesiones', async () => {
+  const { email, token } = await api.crearUsuario();
+  const cambiar = (actual, nueva) => api.pedir('PUT', '/auth/password', { token, body: { actual, nueva } });
+  assert.equal((await cambiar('otra-cosa', 'clave-nueva-1')).status, 400);
+  assert.equal((await cambiar('clave-de-prueba', 'corta')).status, 400);
+  await new Promise((ok) => setTimeout(ok, 1100)); // los tokens cuentan segundos enteros
+  const { status, data } = await cambiar('clave-de-prueba', 'clave-nueva-1');
+  assert.equal(status, 200);
+  assert.equal((await api.pedir('GET', '/auth/me', { token })).status, 401);
+  assert.equal((await api.pedir('GET', '/auth/me', { token: data.token })).status, 200);
+  assert.equal((await entrar(email, 'clave-de-prueba')).status, 401);
+  assert.equal((await entrar(email, 'clave-nueva-1')).status, 200);
+});
+
+test('se puede cambiar el nombre, pero no dejarlo vacío', async () => {
+  const { token } = await api.crearUsuario();
+  assert.equal((await api.pedir('PUT', '/auth/me', { token, body: { nombre: ' Luz ' } })).data.user.nombre, 'Luz');
+  assert.equal((await api.pedir('PUT', '/auth/me', { token, body: { nombre: '' } })).status, 400);
+});

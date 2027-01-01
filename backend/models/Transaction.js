@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 
-const CATEGORIAS = ['Alimentación', 'Transporte', 'Vivienda', 'Salud', 'Educación', 'Ocio', 'Salario', 'Inversiones', 'Otros'];
+const CATEGORIAS_EGRESO = ['Alimentación', 'Transporte', 'Vivienda', 'Salud', 'Educación', 'Ocio', 'Otros'];
+const CATEGORIAS = [...CATEGORIAS_EGRESO.slice(0, -1), 'Salario', 'Inversiones', 'Otros'];
 
 const transactionSchema = new mongoose.Schema(
   {
@@ -16,6 +17,8 @@ const transactionSchema = new mongoose.Schema(
     fecha: { type: Date, required: [true, 'La fecha es obligatoria'], default: Date.now },
     // Si el movimiento es un abono a una meta, referencia a la meta
     meta: { type: mongoose.Schema.Types.ObjectId, ref: 'Goal', default: null },
+    // Si lo registró un movimiento fijo, referencia a ese fijo
+    fijo: { type: mongoose.Schema.Types.ObjectId, ref: 'Recurring', default: null },
   },
   { timestamps: true }
 );
@@ -24,3 +27,4 @@ transactionSchema.index({ usuario: 1, fecha: -1 });
 
 module.exports = mongoose.model('Transaction', transactionSchema);
 module.exports.CATEGORIAS = CATEGORIAS;
+module.exports.CATEGORIAS_EGRESO = CATEGORIAS_EGRESO;

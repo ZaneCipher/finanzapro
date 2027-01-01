@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Goal = require('../models/Goal');
 const Transaction = require('../models/Transaction');
 const asyncHandler = require('../middleware/asyncHandler');
+const { hoy } = require('../utils/fechas');
 
 const pick = (body) => {
   const data = {};
@@ -47,8 +48,6 @@ exports.remove = asyncHandler(async (req, res) => {
   res.json({ message: 'Meta eliminada' });
 });
 
-const hoyUTC = () => new Date(new Date().toISOString().slice(0, 10));
-
 // Abonar a la meta: aumenta montoActual y, opcionalmente, registra un egreso de ahorro.
 // Las dos cosas se guardan juntas o no se guarda ninguna.
 exports.contribute = asyncHandler(async (req, res) => {
@@ -73,7 +72,7 @@ exports.contribute = asyncHandler(async (req, res) => {
       monto,
       categoria: 'Otros',
       descripcion: `Abono a meta: ${meta.titulo}`,
-      fecha: req.body.fecha || hoyUTC(),
+      fecha: req.body.fecha || hoy(),
       meta: meta._id,
     });
     await transaccion.save({ session });

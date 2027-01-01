@@ -96,5 +96,5 @@ test('el resumen cuenta el abono en el balance, pero no como gasto del mes', asy
   const g = (await pedir('POST', '/goals', { titulo: 'Fondo', montoObjetivo: 300, fechaLimite: '2030-01-01' }, t)).data;
   await pedir('POST', `/goals/${g.id}/contribute`, { monto: 100, registrarMovimiento: true, fecha: '2026-12-03' }, t);
   const { kpis } = (await pedir('GET', '/dashboard?anio=2026&mes=12', undefined, t)).data;
-  assert.deepEqual(kpis, { balanceTotal: 320, ingresosMes: 500, gastosMes: 80, totalAhorrado: 100 });
+  assert.deepEqual(kpis, { balanceTotal: 320, ingresosMes: 500, gastosMes: 80, gastosMesAnterior: 0, totalAhorrado: 100 });
 });

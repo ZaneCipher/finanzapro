@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { CATEGORIAS_EGRESO, CATEGORIAS_INGRESO } from '../utils/constants.js';
 import { todayInput, toInputDate } from '../utils/format.js';
+import { amountText, parseAmount } from '../utils/amount.js';
 import useSubmit from '../hooks/useSubmit.js';
+import AmountInput from './AmountInput.jsx';
 import ErrorAlert from './ErrorAlert.jsx';
 import Segmented from './Segmented.jsx';
 import FormActions from './FormActions.jsx';
@@ -10,13 +12,13 @@ import FormActions from './FormActions.jsx';
 export default function TransactionForm({ initial, recurring = false, onSubmit, onCancel }) {
   const [form, setForm] = useState({
     tipo: initial?.tipo || 'egreso',
-    monto: initial?.monto ?? '',
+    monto: amountText(initial?.monto),
     categoria: initial?.categoria || 'Alimentación',
     descripcion: initial?.descripcion || '',
     fecha: initial ? toInputDate(initial.proximaFecha || initial.fecha) : todayInput(),
   });
   const [repeat, setRepeat] = useState(recurring);
-  const { saving, error, submit } = useSubmit(() => onSubmit({ ...form, monto: Number(form.monto) }, repeat));
+  const { saving, error, submit } = useSubmit(() => onSubmit({ ...form, monto: parseAmount(form.monto) }, repeat));
 
   const categorias = form.tipo === 'ingreso' ? CATEGORIAS_INGRESO : CATEGORIAS_EGRESO;
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
@@ -36,7 +38,7 @@ export default function TransactionForm({ initial, recurring = false, onSubmit, 
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label htmlFor="monto" className="label">Monto</label>
-          <input id="monto" type="number" step="0.01" min="0.01" inputMode="decimal" required autoFocus className="input" value={form.monto} onChange={(e) => set('monto', e.target.value)} placeholder="0.00" />
+          <AmountInput id="monto" required autoFocus value={form.monto} onChange={(v) => set('monto', v)} />
         </div>
         <div>
           <label htmlFor="fecha" className="label">{repeat ? 'Próxima fecha' : 'Fecha'}</label>

@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { AlertTriangle, CheckCircle2, CircleAlert } from 'lucide-react';
 import api from '../services/api.js';
 import useLoad from '../hooks/useLoad.js';
+import { amountText, parseAmount } from '../utils/amount.js';
 import useSubmit from '../hooks/useSubmit.js';
 import { CATEGORY_ICONS } from '../utils/constants.js';
 import { currentMonthInput, formatMoney } from '../utils/format.js';
@@ -11,6 +12,7 @@ import ProgressBar from '../components/ProgressBar.jsx';
 import Modal from '../components/Modal.jsx';
 import FormActions from '../components/FormActions.jsx';
 import Spinner from '../components/Spinner.jsx';
+import AmountInput from '../components/AmountInput.jsx';
 import ErrorAlert from '../components/ErrorAlert.jsx';
 
 const ESTADOS = {
@@ -20,13 +22,13 @@ const ESTADOS = {
 };
 
 function BudgetForm({ item, onSave, onCancel }) {
-  const [limite, setLimite] = useState(item.limite ?? '');
-  const { saving, error, submit } = useSubmit(() => onSave(limite === '' ? null : Number(limite)));
+  const [limite, setLimite] = useState(amountText(item.limite));
+  const { saving, error, submit } = useSubmit(() => onSave(parseAmount(limite)));
   return (
     <form onSubmit={submit} className="space-y-4">
       <div>
         <label htmlFor="limite-mes" className="label">Límite por mes</label>
-        <input id="limite-mes" type="number" step="0.01" min="0.01" inputMode="decimal" autoFocus className="input" value={limite} onChange={(e) => setLimite(e.target.value)} placeholder="Sin límite" />
+        <AmountInput id="limite-mes" autoFocus value={limite} onChange={setLimite} placeholder="Sin límite" />
         <p className="mt-2 text-sm text-muted">Vale para todos los meses. Déjalo vacío para quitar el límite.</p>
       </div>
       <ErrorAlert message={error} />

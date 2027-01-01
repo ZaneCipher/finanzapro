@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { GOAL_COLORS, GOAL_ICONS } from '../utils/constants.js';
 import { toInputDate } from '../utils/format.js';
+import { amountText, parseAmount } from '../utils/amount.js';
 import useSubmit from '../hooks/useSubmit.js';
+import AmountInput from './AmountInput.jsx';
 import ErrorAlert from './ErrorAlert.jsx';
 import FormActions from './FormActions.jsx';
 
@@ -10,12 +12,12 @@ const ICON_LABELS = { Target: 'Diana', Plane: 'Viaje', Home: 'Casa', Car: 'Auto'
 export default function GoalForm({ initial, onSubmit, onCancel }) {
   const [form, setForm] = useState({
     titulo: initial?.titulo || '',
-    montoObjetivo: initial?.montoObjetivo ?? '',
+    montoObjetivo: amountText(initial?.montoObjetivo),
     fechaLimite: initial ? toInputDate(initial.fechaLimite) : '',
     icono: initial?.icono || 'PiggyBank',
     color: initial?.color || 'emerald',
   });
-  const { saving, error, submit } = useSubmit(() => onSubmit({ ...form, montoObjetivo: Number(form.montoObjetivo) }));
+  const { saving, error, submit } = useSubmit(() => onSubmit({ ...form, montoObjetivo: parseAmount(form.montoObjetivo) }));
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
   return (
@@ -28,7 +30,7 @@ export default function GoalForm({ initial, onSubmit, onCancel }) {
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label htmlFor="objetivo" className="label">Monto objetivo</label>
-          <input id="objetivo" type="number" step="0.01" min="0.01" inputMode="decimal" required className="input" value={form.montoObjetivo} onChange={(e) => set('montoObjetivo', e.target.value)} placeholder="0.00" />
+          <AmountInput id="objetivo" required value={form.montoObjetivo} onChange={(v) => set('montoObjetivo', v)} />
         </div>
         <div>
           <label htmlFor="limite" className="label">Fecha límite</label>

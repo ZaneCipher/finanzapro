@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { formatMoney, todayInput } from '../utils/format.js';
+import { amountText, parseAmount } from '../utils/amount.js';
 import useSubmit from '../hooks/useSubmit.js';
+import AmountInput from './AmountInput.jsx';
 import ErrorAlert from './ErrorAlert.jsx';
 import FormActions from './FormActions.jsx';
 
@@ -14,15 +16,19 @@ export const PAGOS = {
 export function SavingForm({ initial, onSubmit, onCancel }) {
   const [form, setForm] = useState({
     nombre: initial?.nombre || '',
-    tasa: initial?.tasa ?? '',
+    tasa: amountText(initial?.tasa),
     pago: initial?.pago || 'mensual',
     monto: '',
     fecha: todayInput(),
     tasaDesde: 'hoy',
   });
-  const { saving, error, submit } = useSubmit(() => onSubmit(initial ? { nombre: form.nombre, tasa: form.tasa, pago: form.pago, tasaDesde: form.tasaDesde } : form));
+  const tasa = parseAmount(form.tasa, { decimals: 4, grouping: false });
+  const { saving, error, submit } = useSubmit(() => {
+    const { nombre, pago, fecha, tasaDesde } = form;
+    return onSubmit(initial ? { nombre, tasa, pago, tasaDesde } : { nombre, tasa, pago, fecha, monto: parseAmount(form.monto) });
+  });
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
-  const rateChanged = initial && form.tasa !== '' && Number(form.tasa) !== initial.tasa;
+  const rateChanged = initial && tasa !== null && !Number.isNaN(tasa) && tasa !== initial.tasa;
 
   return (
     <form onSubmit={submit} className="space-y-4">
@@ -34,7 +40,7 @@ export function SavingForm({ initial, onSubmit, onCancel }) {
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label htmlFor="ahorro-monto" className="label">Dinero que pones</label>
-            <input id="ahorro-monto" type="number" step="0.01" min="0.01" inputMode="decimal" required className="input" value={form.monto} onChange={set('monto')} placeholder="0.00" />
+            <AmountInput id="ahorro-monto" required value={form.monto} onChange={(v) => setForm((f) => ({ ...f, monto: v }))} />
           </div>
           <div>
             <label htmlFor="ahorro-fecha" className="label">¿Desde cuándo?</label>
@@ -44,10 +50,7 @@ export function SavingForm({ initial, onSubmit, onCancel }) {
       )}
       <div>
         <label htmlFor="ahorro-tasa" className="label">Porcentaje anual</label>
-        <div className="relative">
-          <input id="ahorro-tasa" type="number" step="any" min="0" max="1000" inputMode="decimal" required className="input !pr-9" value={form.tasa} onChange={set('tasa')} placeholder="Ej.: 5" />
-          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted" aria-hidden="true">%</span>
-        </div>
+        <AmountInput id="ahorro-tasa" percent allowZero required value={form.tasa} onChange={(v) => setForm((f) => ({ ...f, tasa: v }))} />
       </div>
       {rateChanged && (
         <fieldset className="space-y-2 rounded-lg bg-soft px-3 py-3 text-sm">
@@ -76,7 +79,7 @@ export function SavingForm({ initial, onSubmit, onCancel }) {
 export function SavingMovementForm({ saving: ahorro, tipo, onSubmit, onCancel }) {
   const [monto, setMonto] = useState('');
   const [fecha, setFecha] = useState(todayInput());
-  const { saving, error, submit } = useSubmit(() => onSubmit({ tipo, monto, fecha }));
+  const { saving, error, submit } = useSubmit(() => onSubmit({ tipo, monto: parseAmount(monto), fecha }));
   const quitar = tipo === 'quitar';
 
   return (
@@ -85,7 +88,7 @@ export function SavingMovementForm({ saving: ahorro, tipo, onSubmit, onCancel })
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label htmlFor="mov-monto" className="label">{quitar ? 'Cuánto quitas' : 'Cuánto agregas'}</label>
-          <input id="mov-monto" type="number" step="0.01" min="0.01" inputMode="decimal" required autoFocus className="input" value={monto} onChange={(e) => setMonto(e.target.value)} placeholder="0.00" />
+          <AmountInput id="mov-monto" required autoFocus value={monto} onChange={setMonto} />
         </div>
         <div>
           <label htmlFor="mov-fecha" className="label">Fecha</label>

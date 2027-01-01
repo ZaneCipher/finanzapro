@@ -55,7 +55,7 @@ function prepararPrograma() {
 
   const web = ['src', 'index.html', 'package-lock.json', 'vite.config.js', 'tailwind.config.js', 'postcss.config.js'];
   siCambio(en('frontend/dist/.finanzapro'), web.map((f) => en('frontend', f)), 'Preparando la interfaz…', () => {
-    npm('frontend', instalar);
+    npm('frontend', [...instalar, '--omit=dev']);
     npm('frontend', ['run', 'build'], { VITE_API_URL: '/api' });
   });
 }

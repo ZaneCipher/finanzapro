@@ -1,12 +1,14 @@
 const Budget = require('../models/Budget');
 const Transaction = require('../models/Transaction');
 const asyncHandler = require('../middleware/asyncHandler');
+const { categoriasDe } = require('../utils/categorias');
 const { rangoMes, mesPedido } = require('../utils/fechas');
 
 const redondear = (n) => Math.round(n * 100) / 100;
 
 // Presupuestos con lo gastado en el mes. Los abonos a metas no cuentan como gasto.
-const presupuestosDelMes = async (usuario, { anio, mes }) => {
+const presupuestosDelMes = async (user, { anio, mes }) => {
+  const usuario = user._id;
   const [limites, gastos] = await Promise.all([
     Budget.find({ usuario }),
     Transaction.aggregate([
@@ -15,7 +17,7 @@ const presupuestosDelMes = async (usuario, { anio, mes }) => {
     ]),
   ]);
   const gastado = Object.fromEntries(gastos.map((g) => [g._id, redondear(g.total)]));
-  return Transaction.CATEGORIAS_EGRESO.map((categoria) => {
+  return categoriasDe(user, 'egreso').map((categoria) => {
     const limite = limites.find((l) => l.categoria === categoria)?.limite ?? null;
     const total = gastado[categoria] || 0;
     const porcentaje = limite ? Math.round((total / limite) * 100) : null;
@@ -29,14 +31,14 @@ exports.presupuestosDelMes = presupuestosDelMes;
 
 exports.list = asyncHandler(async (req, res) => {
   const periodo = mesPedido(req.query);
-  res.json({ periodo, presupuestos: await presupuestosDelMes(req.user._id, periodo) });
+  res.json({ periodo, presupuestos: await presupuestosDelMes(req.user, periodo) });
 });
 
 // Guarda el límite de una categoría; con limite null lo quita
 exports.save = asyncHandler(async (req, res) => {
   const { categoria } = req.params;
   const clave = { usuario: req.user._id, categoria };
-  if (!Transaction.CATEGORIAS_EGRESO.includes(categoria)) {
+  if (!categoriasDe(req.user, 'egreso').includes(categoria)) {
     res.status(400);
     throw new Error('Categoría no válida');
   }

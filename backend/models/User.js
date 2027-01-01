@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const { categoriasDe } = require('../utils/categorias');
 
 const userSchema = new mongoose.Schema(
   {
@@ -18,6 +19,10 @@ const userSchema = new mongoose.Schema(
       minlength: [8, 'La contraseña debe tener al menos 8 caracteres'],
       select: false,
     },
+    // Lo que ya tenía antes de empezar a anotar. null: todavía no lo dijo
+    saldoInicial: { type: Number, default: null },
+    // Categorías creadas por la persona, además de las de siempre
+    categorias: { egreso: { type: [String], default: [] }, ingreso: { type: [String], default: [] } },
     // Las sesiones abiertas antes de este momento dejan de valer
     claveCambiada: { type: Date },
   },
@@ -33,6 +38,18 @@ userSchema.pre('save', async function () {
 userSchema.methods.cambiarClave = function (nueva) {
   this.password = nueva;
   this.claveCambiada = new Date(Math.floor(Date.now() / 1000) * 1000);
+};
+
+// Lo que se le muestra a la interfaz
+userSchema.methods.publico = function () {
+  return {
+    id: this._id,
+    nombre: this.nombre,
+    email: this.email,
+    saldoInicial: this.saldoInicial,
+    categorias: { egreso: categoriasDe(this, 'egreso'), ingreso: categoriasDe(this, 'ingreso') },
+    propias: { egreso: this.categorias.egreso, ingreso: this.categorias.ingreso },
+  };
 };
 
 userSchema.methods.matchPassword = function (plain) {

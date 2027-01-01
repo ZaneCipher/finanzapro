@@ -2,6 +2,9 @@ const Transaction = require('../models/Transaction');
 const Goal = require('../models/Goal');
 const asyncHandler = require('../middleware/asyncHandler');
 const { registrarPendientes } = require('../services/fijos');
+const { netoDe } = require('../services/balance');
+const { totalConInteres } = require('../services/ahorros');
+const { redondear } = require('../utils/interes');
 const { presupuestosDelMes } = require('./budgetController');
 const { rangoMes, mesPedido, periodoDe } = require('../utils/fechas');
 
@@ -15,19 +18,19 @@ exports.getDashboard = asyncHandler(async (req, res) => {
   const fin = rangoMes(anio, mes).$lt;
   const inicioEvolucion = new Date(Date.UTC(anio, mes - MESES_EVOLUCION, 1));
 
-  const [totales, porMes, presupuestos, metas, recientes] = await Promise.all([
-    Transaction.aggregate([{ $match: { usuario } }, { $group: { _id: '$tipo', total: { $sum: '$monto' } } }]),
+  const [neto, porMes, presupuestos, metas, recientes, conInteres] = await Promise.all([
+    netoDe(usuario),
     // Los abonos a metas (meta != null) no cuentan como gasto del mes
     Transaction.aggregate([
       { $match: { usuario, meta: null, fecha: { $gte: inicioEvolucion, $lt: fin } } },
       { $group: { _id: { periodo: { $dateToString: { format: '%Y-%m', date: '$fecha' } }, tipo: '$tipo' }, total: { $sum: '$monto' } } },
     ]),
-    presupuestosDelMes(usuario, { anio, mes }),
+    presupuestosDelMes(req.user, { anio, mes }),
     Goal.find({ usuario }).sort({ fechaLimite: 1 }),
     Transaction.find({ usuario }).sort({ fecha: -1, createdAt: -1 }).limit(5),
+    totalConInteres(usuario),
   ]);
 
-  const sum = (tipo) => totales.find((t) => t._id === tipo)?.total || 0;
   const delMes = (periodo, tipo) => porMes.find((t) => t._id.periodo === periodo && t._id.tipo === tipo)?.total || 0;
   const evolucion = Array.from({ length: MESES_EVOLUCION }, (_, i) => {
     const periodo = periodoDe(new Date(Date.UTC(anio, mes - MESES_EVOLUCION + i, 1)));
@@ -39,7 +42,7 @@ exports.getDashboard = asyncHandler(async (req, res) => {
   res.json({
     periodo: { mes, anio },
     kpis: {
-      balanceTotal: sum('ingreso') - sum('egreso'),
+      balanceTotal: redondear((req.user.saldoInicial || 0) + neto),
       ingresosMes: actual.ingresos,
       gastosMes: actual.gastos,
       gastosMesAnterior: anterior.gastos,
@@ -58,5 +61,8 @@ exports.getDashboard = asyncHandler(async (req, res) => {
     metasActivas: metas.filter((g) => g.montoActual < g.montoObjetivo).slice(0, 3).map((g) => g.toJSON()),
     totalMetas: metas.length,
     recientes,
+    conInteres,
+    // Primeros pasos que ya se hicieron
+    inicio: { saldo: req.user.saldoInicial !== null, movimiento: recientes.length > 0, meta: metas.length > 0 },
   });
 });

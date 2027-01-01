@@ -5,7 +5,7 @@ const notFound = (req, res, next) => {
 
 // eslint-disable-next-line no-unused-vars
 const errorHandler = (err, req, res, next) => {
-  let status = res.statusCode && res.statusCode !== 200 ? res.statusCode : 500;
+  let status = err.status || (res.statusCode && res.statusCode !== 200 ? res.statusCode : 500);
   let message = err.message || 'Error interno del servidor';
 
   if (err.name === 'ValidationError') {
@@ -20,6 +20,8 @@ const errorHandler = (err, req, res, next) => {
   } else if (err.name === 'VersionError') {
     status = 409;
     message = 'Se guardó otro cambio al mismo tiempo. Inténtalo de nuevo';
+  } else if (err.type === 'entity.too.large') {
+    message = 'El archivo es demasiado grande';
   } else if (err.type === 'entity.parse.failed') {
     status = 400;
     message = 'El cuerpo de la solicitud no es un JSON válido';

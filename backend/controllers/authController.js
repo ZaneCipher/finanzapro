@@ -1,11 +1,13 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const asyncHandler = require('../middleware/asyncHandler');
+const { netoDe } = require('../services/balance');
+const { registrarPendientes } = require('../services/fijos');
+const { redondear } = require('../utils/interes');
+const fallo = require('../utils/errores');
 
 const signToken = (id) =>
   jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || '7d' });
-
-const publicUser = (u) => ({ id: u._id, nombre: u.nombre, email: u.email });
 
 const validarClave = (password, res) => {
   let error;
@@ -32,7 +34,7 @@ exports.register = asyncHandler(async (req, res) => {
     throw new Error('Ya existe una cuenta con ese email');
   }
   const user = await User.create({ nombre, email, password });
-  res.status(201).json({ token: signToken(user._id), user: publicUser(user) });
+  res.status(201).json({ token: signToken(user._id), user: user.publico() });
 });
 
 exports.login = asyncHandler(async (req, res) => {
@@ -43,17 +45,24 @@ exports.login = asyncHandler(async (req, res) => {
     res.status(401);
     throw new Error('Email o contraseña incorrectos');
   }
-  res.json({ token: signToken(user._id), user: publicUser(user) });
+  res.json({ token: signToken(user._id), user: user.publico() });
 });
 
 exports.me = asyncHandler(async (req, res) => {
-  res.json({ user: publicUser(req.user) });
+  res.json({ user: req.user.publico() });
 });
 
 exports.updateMe = asyncHandler(async (req, res) => {
-  req.user.nombre = String(req.body.nombre || '');
+  const { nombre, balanceActual } = req.body;
+  if (nombre !== undefined) req.user.nombre = String(nombre || '');
+  // La persona dice cuánto tiene ahora; lo que no explican sus movimientos es el saldo inicial
+  if (balanceActual !== undefined) {
+    if (typeof balanceActual !== 'number' || !Number.isFinite(balanceActual) || Math.abs(balanceActual) > 1e12) throw fallo(400, 'Escribe cuánto dinero tienes');
+    await registrarPendientes(req.user._id);
+    req.user.saldoInicial = redondear(balanceActual - (await netoDe(req.user._id)));
+  }
   await req.user.save();
-  res.json({ user: publicUser(req.user) });
+  res.json({ user: req.user.publico() });
 });
 
 // Cierra las demás sesiones y devuelve un token nuevo para esta
@@ -67,5 +76,5 @@ exports.changePassword = asyncHandler(async (req, res) => {
   }
   user.cambiarClave(nueva);
   await user.save();
-  res.json({ token: signToken(user._id), user: publicUser(user) });
+  res.json({ token: signToken(user._id), user: user.publico() });
 });

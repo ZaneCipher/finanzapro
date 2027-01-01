@@ -1,11 +1,10 @@
 const mongoose = require('mongoose');
-const { CATEGORIAS_EGRESO } = require('./Transaction');
 
 // Límite de gasto mensual para una categoría
 const budgetSchema = new mongoose.Schema(
   {
     usuario: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-    categoria: { type: String, enum: { values: CATEGORIAS_EGRESO, message: 'Categoría no válida' }, required: true },
+    categoria: { type: String, trim: true, maxlength: [30, 'Categoría no válida'], required: [true, 'La categoría es obligatoria'] },
     limite: {
       type: Number,
       required: [true, 'El límite es obligatorio'],

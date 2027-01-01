@@ -1,5 +1,8 @@
+const mongoose = require('mongoose');
 const Saving = require('../models/Saving');
 const asyncHandler = require('../middleware/asyncHandler');
+const papelera = require('../services/papelera');
+const { estadoDeHoy, exigirFondos, sumar } = require('../services/ahorros');
 const { simular, redondear } = require('../utils/interes');
 const { hoy, periodoDe, fechaEnPeriodo } = require('../utils/fechas');
 
@@ -39,15 +42,13 @@ const resumir = (ahorro) => {
     pago,
     planMensual,
     tasa: tasaActual(ahorro),
-    ...simular(ahorro, [hoy()]).puntos[0],
+    ...estadoDeHoy(ahorro),
     movimientos: movimientos.map(({ _id: id, fecha, monto }) => ({ id, fecha, monto })).sort((a, b) => b.fecha - a.fecha || String(b.id).localeCompare(String(a.id))),
   };
 };
 
-// Agregar, quitar o borrar algo con fecha pasada puede dejar un retiro posterior sin dinero suficiente
-const guardar = async (ahorro, res) => {
-  const { faltaEn } = simular(ahorro, [hoy()]);
-  if (faltaEn) fallar(res, `No alcanza: el ${faltaEn.toLocaleDateString('es-BO', { timeZone: 'UTC' })} se quitaría más dinero del que había`);
+const guardar = async (ahorro) => {
+  exigirFondos(ahorro);
   await ahorro.save();
 };
 
@@ -58,8 +59,7 @@ const findOwned = async (req, res) => {
 
 exports.list = asyncHandler(async (req, res) => {
   const ahorros = (await Saving.find({ usuario: req.user._id }).sort({ createdAt: 1 })).map(resumir);
-  const sumar = (k) => redondear(ahorros.reduce((n, a) => n + a[k], 0));
-  res.json({ ahorros, total: { valor: sumar('valor'), aportado: sumar('aportado'), ganado: sumar('ganado') } });
+  res.json({ ahorros, total: sumar(ahorros) });
 });
 
 exports.create = asyncHandler(async (req, res) => {
@@ -90,14 +90,17 @@ exports.update = asyncHandler(async (req, res) => {
     }
   }
   await ahorro.validate();
-  await guardar(ahorro, res);
+  await guardar(ahorro);
   res.json(resumir(ahorro));
 });
 
 exports.remove = asyncHandler(async (req, res) => {
   const ahorro = await findOwned(req, res);
-  await ahorro.deleteOne();
-  res.json({ message: 'Ahorro eliminado' });
+  const deshacer = await mongoose.connection.transaction(async (session) => {
+    await ahorro.deleteOne({ session });
+    return papelera.guardar(req.user._id, 'ahorro', ahorro.toObject({ virtuals: false }), session);
+  });
+  res.json({ message: 'Ahorro eliminado', deshacer });
 });
 
 exports.addMovement = asyncHandler(async (req, res) => {
@@ -107,16 +110,21 @@ exports.addMovement = asyncHandler(async (req, res) => {
   if (ahorro.movimientos.length >= MAX_MOVIMIENTOS) fallar(res, 'Este ahorro ya tiene demasiados movimientos');
   const monto = leerMonto(res, req.body.monto);
   ahorro.movimientos.push({ fecha: leerFecha(res, req.body.fecha), monto: tipo === 'quitar' ? -monto : monto });
-  await guardar(ahorro, res);
+  await guardar(ahorro);
   res.status(201).json(resumir(ahorro));
 });
 
 exports.removeMovement = asyncHandler(async (req, res) => {
   const ahorro = await findOwned(req, res);
   const mov = ahorro.movimientos.id(req.params.movId) || fallar(res, 'Movimiento no encontrado', 404);
+  const movimiento = mov.toObject();
   mov.deleteOne();
-  await guardar(ahorro, res);
-  res.json(resumir(ahorro));
+  exigirFondos(ahorro);
+  const deshacer = await mongoose.connection.transaction(async (session) => {
+    await ahorro.save({ session });
+    return papelera.guardar(req.user._id, 'aporte', { ahorro: ahorro._id, movimiento }, session);
+  });
+  res.json({ ...resumir(ahorro), deshacer });
 });
 
 // Cómo crecería desde hoy con la tasa actual y una cantidad fija cada mes

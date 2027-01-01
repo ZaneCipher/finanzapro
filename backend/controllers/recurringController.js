@@ -1,6 +1,9 @@
+const mongoose = require('mongoose');
 const Recurring = require('../models/Recurring');
 const asyncHandler = require('../middleware/asyncHandler');
 const { registrarPendientes } = require('../services/fijos');
+const papelera = require('../services/papelera');
+const { exigirCategoria } = require('../utils/categorias');
 const { hoy, periodoDe, mesSiguiente, fechaEnPeriodo } = require('../utils/fechas');
 
 const pick = (body) => {
@@ -43,6 +46,7 @@ exports.list = asyncHandler(async (req, res) => {
 });
 
 exports.create = asyncHandler(async (req, res) => {
+  exigirCategoria(req.user, req.body.categoria);
   const fijo = new Recurring({ ...pick(req.body), usuario: req.user._id });
   aplicarFecha(fijo, req.body.proximaFecha, res);
   await fijo.save();
@@ -51,6 +55,7 @@ exports.create = asyncHandler(async (req, res) => {
 });
 
 exports.update = asyncHandler(async (req, res) => {
+  exigirCategoria(req.user, req.body.categoria);
   const fijo = await findOwned(req, res);
   fijo.set(pick(req.body));
   if (req.body.proximaFecha !== undefined) aplicarFecha(fijo, req.body.proximaFecha, res);
@@ -71,6 +76,9 @@ exports.update = asyncHandler(async (req, res) => {
 // Los movimientos que ya registró se conservan
 exports.remove = asyncHandler(async (req, res) => {
   const fijo = await findOwned(req, res);
-  await fijo.deleteOne();
-  res.json({ message: 'Movimiento fijo eliminado' });
+  const deshacer = await mongoose.connection.transaction(async (session) => {
+    await fijo.deleteOne({ session });
+    return papelera.guardar(req.user._id, 'fijo', fijo.toObject({ virtuals: false }), session);
+  });
+  res.json({ message: 'Movimiento fijo eliminado', deshacer });
 });

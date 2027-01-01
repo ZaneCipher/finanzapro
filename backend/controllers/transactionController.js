@@ -3,6 +3,8 @@ const Goal = require('../models/Goal');
 const Transaction = require('../models/Transaction');
 const asyncHandler = require('../middleware/asyncHandler');
 const { registrarPendientes } = require('../services/fijos');
+const papelera = require('../services/papelera');
+const { exigirCategoria } = require('../utils/categorias');
 
 const MAXIMO = 500;
 
@@ -77,6 +79,7 @@ exports.exportar = asyncHandler(async (req, res) => {
 });
 
 exports.create = asyncHandler(async (req, res) => {
+  exigirCategoria(req.user, req.body.categoria);
   const tx = await Transaction.create({ ...pick(req.body), usuario: req.user._id });
   res.status(201).json(tx);
 });
@@ -84,6 +87,7 @@ exports.create = asyncHandler(async (req, res) => {
 // Si el movimiento es un abono, editarlo o borrarlo también corrige lo ahorrado en la meta.
 // Si la meta ya se eliminó, no hay nada que corregir.
 exports.update = asyncHandler(async (req, res) => {
+  exigirCategoria(req.user, req.body.categoria);
   const usuario = req.user._id;
   const tx = await mongoose.connection.transaction(async (session) => {
     const doc = await Transaction.findOne({ _id: req.params.id, usuario }).session(session);
@@ -108,13 +112,20 @@ exports.update = asyncHandler(async (req, res) => {
 
 exports.remove = asyncHandler(async (req, res) => {
   const usuario = req.user._id;
-  await mongoose.connection.transaction(async (session) => {
-    const tx = await Transaction.findOneAndDelete({ _id: req.params.id, usuario }, { session });
+  const deshacer = await mongoose.connection.transaction(async (session) => {
+    const tx = await Transaction.findOneAndDelete({ _id: req.params.id, usuario }, { session }).lean();
     if (!tx) {
       res.status(404);
       throw new Error('Movimiento no encontrado');
     }
-    if (tx.meta) await Goal.ajustarAhorro(tx.meta, usuario, -tx.monto, session);
+    // El ahorro nunca baja de cero: se recuerda cuánto cambió de verdad para poder deshacerlo
+    let ajuste = 0;
+    if (tx.meta) {
+      const antes = await Goal.findOne({ _id: tx.meta, usuario }).session(session);
+      const despues = await Goal.ajustarAhorro(tx.meta, usuario, -tx.monto, session);
+      if (antes && despues) ajuste = antes.montoActual - despues.montoActual;
+    }
+    return papelera.guardar(usuario, 'movimiento', { ...tx, ajuste }, session);
   });
-  res.json({ message: 'Movimiento eliminado' });
+  res.json({ message: 'Movimiento eliminado', deshacer });
 });

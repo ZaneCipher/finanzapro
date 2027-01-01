@@ -1,8 +1,5 @@
 const mongoose = require('mongoose');
 
-const CATEGORIAS_EGRESO = ['Alimentación', 'Transporte', 'Vivienda', 'Salud', 'Educación', 'Ocio', 'Otros'];
-const CATEGORIAS = [...CATEGORIAS_EGRESO.slice(0, -1), 'Salario', 'Inversiones', 'Otros'];
-
 const transactionSchema = new mongoose.Schema(
   {
     usuario: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
@@ -12,7 +9,8 @@ const transactionSchema = new mongoose.Schema(
       required: [true, 'El monto es obligatorio'],
       validate: { validator: (v) => Number.isFinite(v) && v > 0, message: 'El monto debe ser mayor a 0' },
     },
-    categoria: { type: String, enum: { values: CATEGORIAS, message: 'Categoría no válida' }, required: [true, 'La categoría es obligatoria'] },
+    // Qué categorías valen depende de cada persona: lo revisa utils/categorias.js
+    categoria: { type: String, trim: true, maxlength: [30, 'Categoría no válida'], required: [true, 'La categoría es obligatoria'] },
     descripcion: { type: String, trim: true, maxlength: [200, 'La descripción no puede superar 200 caracteres'], default: '' },
     fecha: { type: Date, required: [true, 'La fecha es obligatoria'], default: Date.now },
     // Si el movimiento es un abono a una meta, referencia a la meta
@@ -26,5 +24,3 @@ const transactionSchema = new mongoose.Schema(
 transactionSchema.index({ usuario: 1, fecha: -1 });
 
 module.exports = mongoose.model('Transaction', transactionSchema);
-module.exports.CATEGORIAS = CATEGORIAS;
-module.exports.CATEGORIAS_EGRESO = CATEGORIAS_EGRESO;

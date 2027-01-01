@@ -1,5 +1,4 @@
 const mongoose = require('mongoose');
-const { CATEGORIAS } = require('./Transaction');
 
 // Movimiento fijo: se registra solo cada mes (sueldo, alquiler, internet…)
 const recurringSchema = new mongoose.Schema(
@@ -11,7 +10,7 @@ const recurringSchema = new mongoose.Schema(
       required: [true, 'El monto es obligatorio'],
       validate: { validator: (v) => Number.isFinite(v) && v > 0, message: 'El monto debe ser mayor a 0' },
     },
-    categoria: { type: String, enum: { values: CATEGORIAS, message: 'Categoría no válida' }, required: [true, 'La categoría es obligatoria'] },
+    categoria: { type: String, trim: true, maxlength: [30, 'Categoría no válida'], required: [true, 'La categoría es obligatoria'] },
     descripcion: { type: String, trim: true, maxlength: [200, 'La descripción no puede superar 200 caracteres'], default: '' },
     // En meses más cortos se usa el último día
     dia: { type: Number, required: true, min: 1, max: 31 },

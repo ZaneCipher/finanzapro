@@ -187,6 +187,8 @@ async function main() {
   const mongo = await baseLocal();
   process.env.MONGO_URI = mongo.uri;
   process.env.JWT_SECRET = claveLocal();
+  // En tu propia computadora no hace falta volver a entrar cada semana
+  process.env.JWT_EXPIRES_IN ||= '365d';
   process.env.WEB_DIR = en('frontend/dist');
 
   const mongoose = require('./backend/node_modules/mongoose');

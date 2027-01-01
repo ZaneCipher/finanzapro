@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Goal = require('../models/Goal');
 const Transaction = require('../models/Transaction');
 const asyncHandler = require('../middleware/asyncHandler');
+const papelera = require('../services/papelera');
 const { hoy } = require('../utils/fechas');
 
 const pick = (body) => {
@@ -44,8 +45,11 @@ exports.update = asyncHandler(async (req, res) => {
 
 exports.remove = asyncHandler(async (req, res) => {
   const goal = await findOwned(req, res);
-  await goal.deleteOne();
-  res.json({ message: 'Meta eliminada' });
+  const deshacer = await mongoose.connection.transaction(async (session) => {
+    await goal.deleteOne({ session });
+    return papelera.guardar(req.user._id, 'meta', goal.toObject({ virtuals: false }), session);
+  });
+  res.json({ message: 'Meta eliminada', deshacer });
 });
 
 // Abonar a la meta: aumenta montoActual y, opcionalmente, registra un egreso de ahorro.

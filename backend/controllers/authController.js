@@ -16,9 +16,14 @@ exports.register = asyncHandler(async (req, res) => {
     res.status(400);
     throw new Error('Nombre, email y contraseña son obligatorios');
   }
-  if (password.length < 6) {
+  if (password.length < 8) {
     res.status(400);
-    throw new Error('La contraseña debe tener al menos 6 caracteres');
+    throw new Error('La contraseña debe tener al menos 8 caracteres');
+  }
+  // bcrypt ignora lo que pasa de 72 bytes
+  if (Buffer.byteLength(password) > 72) {
+    res.status(400);
+    throw new Error('La contraseña es demasiado larga');
   }
   if (await User.findOne({ email })) {
     res.status(409);

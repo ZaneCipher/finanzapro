@@ -17,7 +17,7 @@ export default function Register() {
   const submit = async (e) => {
     e.preventDefault();
     setError('');
-    if (form.password.length < 6) return setError('La contraseña debe tener al menos 6 caracteres.');
+    if (form.password.length < 8) return setError('La contraseña debe tener al menos 8 caracteres.');
     setLoading(true);
     try {
       await register(form.nombre, form.email, form.password);
@@ -45,7 +45,7 @@ export default function Register() {
         </div>
         <div>
           <label htmlFor="password" className="label">Contraseña</label>
-          <input id="password" type="password" required minLength={6} autoComplete="new-password" className="input" value={form.password} onChange={(e) => set('password', e.target.value)} placeholder="Mínimo 6 caracteres" />
+          <input id="password" type="password" required minLength={8} autoComplete="new-password" className="input" value={form.password} onChange={(e) => set('password', e.target.value)} placeholder="Mínimo 8 caracteres" />
         </div>
         <ErrorAlert message={error} />
         <button type="submit" disabled={loading} className="btn-primary w-full">

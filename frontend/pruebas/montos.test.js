@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { amountText, parseAmount } from '../src/utils/amount.js';
-import { setCurrency } from '../src/utils/format.js';
+import { formatExact, setCurrency } from '../src/utils/format.js';
 
 describe('montos escritos a mano', () => {
   test.each([
@@ -29,6 +29,17 @@ describe('montos escritos a mano', () => {
     expect(parseAmount('11,5', porcentaje)).toBe(11.5);
     expect(parseAmount('3.125', porcentaje)).toBe(3.125);
     expect(parseAmount('1.234,5', porcentaje)).toBeNaN();
+  });
+
+  test('con nueve decimales para el dinero con interés', () => {
+    const interes = { decimals: 9 };
+    expect(parseAmount('10,123456789', interes)).toBe(10.123456789);
+    expect(parseAmount('0.000000001', interes)).toBe(0.000000001);
+    expect(parseAmount('1.234,5678', interes)).toBe(1234.5678);
+    expect(parseAmount('10,1234567891', interes)).toBeNaN();
+    for (const n of [0.000000001, 0.0000012, 10.123456789]) expect(parseAmount(amountText(n), interes)).toBe(n);
+    expect(formatExact(10.123456789)).toMatch(/10,123456789$/);
+    expect(formatExact(10.5)).toMatch(/10,50$/);
   });
 
   test('un monto guardado vuelve a leerse igual al editarlo', () => {

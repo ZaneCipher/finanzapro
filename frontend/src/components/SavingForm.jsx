@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { formatMoney, todayInput } from '../utils/format.js';
-import { amountText, parseAmount } from '../utils/amount.js';
+import { formatExact, todayInput } from '../utils/format.js';
+import { amountText, DECIMALES_INTERES as decimals, parseAmount } from '../utils/amount.js';
 import useSubmit from '../hooks/useSubmit.js';
 import AmountInput from './AmountInput.jsx';
 import ErrorAlert from './ErrorAlert.jsx';
@@ -22,10 +22,10 @@ export function SavingForm({ initial, onSubmit, onCancel }) {
     fecha: todayInput(),
     tasaDesde: 'hoy',
   });
-  const tasa = parseAmount(form.tasa, { decimals: 4, grouping: false });
+  const tasa = parseAmount(form.tasa, { decimals, grouping: false });
   const { saving, error, submit } = useSubmit(() => {
     const { nombre, pago, fecha, tasaDesde } = form;
-    return onSubmit(initial ? { nombre, tasa, pago, tasaDesde } : { nombre, tasa, pago, fecha, monto: parseAmount(form.monto) });
+    return onSubmit(initial ? { nombre, tasa, pago, tasaDesde } : { nombre, tasa, pago, fecha, monto: parseAmount(form.monto, { decimals }) });
   });
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const rateChanged = initial && tasa !== null && !Number.isNaN(tasa) && tasa !== initial.tasa;
@@ -40,7 +40,7 @@ export function SavingForm({ initial, onSubmit, onCancel }) {
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label htmlFor="ahorro-monto" className="label">Dinero que pones</label>
-            <AmountInput id="ahorro-monto" required value={form.monto} onChange={(v) => setForm((f) => ({ ...f, monto: v }))} />
+            <AmountInput id="ahorro-monto" decimals={decimals} required value={form.monto} onChange={(v) => setForm((f) => ({ ...f, monto: v }))} />
           </div>
           <div>
             <label htmlFor="ahorro-fecha" className="label">¿Desde cuándo?</label>
@@ -50,7 +50,7 @@ export function SavingForm({ initial, onSubmit, onCancel }) {
       )}
       <div>
         <label htmlFor="ahorro-tasa" className="label">Porcentaje anual</label>
-        <AmountInput id="ahorro-tasa" percent allowZero required value={form.tasa} onChange={(v) => setForm((f) => ({ ...f, tasa: v }))} />
+        <AmountInput id="ahorro-tasa" decimals={decimals} percent allowZero required value={form.tasa} onChange={(v) => setForm((f) => ({ ...f, tasa: v }))} />
       </div>
       {rateChanged && (
         <fieldset className="space-y-2 rounded-lg bg-soft px-3 py-3 text-sm">
@@ -79,16 +79,16 @@ export function SavingForm({ initial, onSubmit, onCancel }) {
 export function SavingMovementForm({ saving: ahorro, tipo, onSubmit, onCancel }) {
   const [monto, setMonto] = useState('');
   const [fecha, setFecha] = useState(todayInput());
-  const { saving, error, submit } = useSubmit(() => onSubmit({ tipo, monto: parseAmount(monto), fecha }));
+  const { saving, error, submit } = useSubmit(() => onSubmit({ tipo, monto: parseAmount(monto, { decimals }), fecha }));
   const quitar = tipo === 'quitar';
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      <p className="text-sm text-muted">Hoy tienes <strong className="text-ink">{formatMoney(ahorro.valor)}</strong> en {ahorro.nombre}.</p>
+      <p className="text-sm text-muted">Hoy tienes <strong className="text-ink">{formatExact(ahorro.valor)}</strong> en {ahorro.nombre}.</p>
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label htmlFor="mov-monto" className="label">{quitar ? 'Cuánto quitas' : 'Cuánto agregas'}</label>
-          <AmountInput id="mov-monto" required autoFocus value={monto} onChange={setMonto} />
+          <AmountInput id="mov-monto" decimals={decimals} required autoFocus value={monto} onChange={setMonto} />
         </div>
         <div>
           <label htmlFor="mov-fecha" className="label">Fecha</label>

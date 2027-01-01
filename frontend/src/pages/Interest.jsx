@@ -3,7 +3,7 @@ import { ArrowDownLeft, ArrowUpRight, Landmark, Minus, Pencil, Plus, Trash2 } fr
 import api from '../services/api.js';
 import useDelete from '../hooks/useDelete.js';
 import useLoad from '../hooks/useLoad.js';
-import { formatDate, formatMoney } from '../utils/format.js';
+import { formatDate, formatExact, formatMoney } from '../utils/format.js';
 import PageHeader from '../components/PageHeader.jsx';
 import Tabs, { AHORRO_TABS } from '../components/Tabs.jsx';
 import Modal from '../components/Modal.jsx';
@@ -13,7 +13,7 @@ import Spinner from '../components/Spinner.jsx';
 import ErrorAlert from '../components/ErrorAlert.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 
-const porcentaje = (n) => `${n.toLocaleString('es-BO', { maximumFractionDigits: 4 })}%`;
+const porcentaje = (n) => `${n.toLocaleString('es-BO', { maximumFractionDigits: 9 })}%`;
 const VISIBLES = 8;
 
 function Value({ label, children }) {
@@ -42,7 +42,7 @@ function Movements({ ahorro, onRemove }) {
                 <p className="font-bold">{entra ? 'Agregaste' : 'Quitaste'}</p>
                 <p className="text-muted">{formatDate(m.fecha)}</p>
               </div>
-              <span className={`font-bold tabular-nums ${entra ? 'text-good' : ''}`}>{entra ? '+' : '−'}{formatMoney(Math.abs(m.monto))}</span>
+              <span className={`font-bold tabular-nums ${entra ? 'text-good' : ''}`}>{entra ? '+' : '−'}{formatExact(Math.abs(m.monto))}</span>
               <button onClick={() => onRemove(m)} aria-label={`Eliminar movimiento del ${formatDate(m.fecha)}`} className="btn-icon -mr-2 hover:!text-bad"><Trash2 className="h-4 w-4" /></button>
             </li>
           );
@@ -128,10 +128,10 @@ export default function Interest() {
                   </div>
                 </div>
                 <p className="mt-5 text-sm text-muted">Hoy tienes</p>
-                <p className="break-words text-3xl font-extrabold tracking-tight">{formatMoney(ahorro.valor)}</p>
+                <p className="break-words text-3xl font-extrabold tracking-tight">{formatExact(ahorro.valor)}</p>
                 <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-4">
-                  <Value label={ahorro.aportado < 0 ? 'Quitaste de más' : 'Pusiste'}>{formatMoney(Math.abs(ahorro.aportado))}</Value>
-                  <Value label="Interés ganado"><span className="text-good">+{formatMoney(ahorro.ganado)}</span></Value>
+                  <Value label={ahorro.aportado < 0 ? 'Quitaste de más' : 'Pusiste'}>{formatExact(Math.abs(ahorro.aportado))}</Value>
+                  <Value label="Interés ganado"><span className="text-good">+{formatExact(ahorro.ganado)}</span></Value>
                 </dl>
                 <div className="mt-5 grid grid-cols-2 gap-2">
                   <button onClick={() => setModal('agregar')} className="btn-primary !px-3"><Plus className="h-4 w-4" aria-hidden="true" /> Agregar</button>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import api from '../services/api.js';
 import useLoad from '../hooks/useLoad.js';
 import { formatMoney } from '../utils/format.js';
-import { amountText, parseAmount } from '../utils/amount.js';
+import { amountText, DECIMALES_INTERES as decimals, parseAmount } from '../utils/amount.js';
 import AmountInput from './AmountInput.jsx';
 import GrowthChart from './GrowthChart.jsx';
 import Segmented from './Segmented.jsx';
@@ -19,7 +19,7 @@ export default function Projection({ ahorro, onPlanSaved }) {
 
   // Espera a que se deje de escribir y recuerda el plan para la próxima vez
   useEffect(() => {
-    const amount = parseAmount(monto);
+    const amount = parseAmount(monto, { decimals });
     const next = (quitar ? -1 : 1) * (amount || 0) || 0;
     if (Number.isNaN(amount) || next === plan) return undefined;
     const timer = setTimeout(() => {
@@ -54,7 +54,7 @@ export default function Projection({ ahorro, onPlanSaved }) {
               <option value="agregar">Agrego</option>
               <option value="quitar">Quito</option>
             </select>
-            <div className="min-w-0 flex-1"><AmountInput id="plan-monto" allowZero value={monto} onChange={setMonto} /></div>
+            <div className="min-w-0 flex-1"><AmountInput id="plan-monto" decimals={decimals} allowZero value={monto} onChange={setMonto} /></div>
           </div>
         </div>
       </div>

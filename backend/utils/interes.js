@@ -1,7 +1,9 @@
 // Cálculo día por día de un ahorro con interés anual. El dinero que entra o sale cuenta desde su fecha.
 const DIA = 86400000;
 const numero = (fecha) => Math.round(new Date(fecha).getTime() / DIA);
-const redondear = (n) => Math.round(n * 100) / 100;
+const redondear = (n, decimales = 2) => Math.round(n * 10 ** decimales) / 10 ** decimales;
+// Algunas aplicaciones muestran los montos con muchos decimales
+const DECIMALES = 9;
 
 // Cuándo el interés ganado pasa a generar más interés
 const tocaPagar = {
@@ -27,11 +29,15 @@ function simular({ pago, tasas, movimientos }, fechas) {
   const puntos = [];
   if (!movs.length) return { puntos: fechas.map(() => ({ valor: 0, aportado: 0, ganado: 0 })), faltaEn: null };
 
+  // Solo se calcula con más detalle si la persona escribió montos con más de dos decimales
+  const decimales = movs.some((x) => redondear(x.monto) !== x.monto) ? DECIMALES : 2;
+  // Margen para retirar lo que se ve en pantalla, que está redondeado
+  const margen = decimales === 2 ? 0.01 : 1e-8;
   const inicio = movs[0].dia;
   let [saldo, pendiente, aportado, m, t, faltaEn] = [0, 0, 0, 0, 0, null];
   const anotar = () => {
-    const valor = redondear(saldo + pendiente);
-    puntos.push({ valor, aportado: redondear(aportado), ganado: redondear(valor - aportado) });
+    const valor = redondear(saldo + pendiente, decimales);
+    puntos.push({ valor, aportado: redondear(aportado, decimales), ganado: redondear(valor - aportado, decimales) });
   };
   while (puntos.length < pedidas.length && pedidas[puntos.length] < inicio) anotar();
 
@@ -42,12 +48,11 @@ function simular({ pago, tasas, movimientos }, fechas) {
       if (tocaPagar[pago](dia, inicio)) [saldo, pendiente] = [saldo + pendiente, 0];
     }
     for (; m < movs.length && movs[m].dia === dia; m++) {
-      const monto = movs[m].limitado ? Math.max(movs[m].monto, -redondear(saldo + pendiente)) : movs[m].monto;
+      const monto = movs[m].limitado ? Math.max(movs[m].monto, -redondear(saldo + pendiente, decimales)) : movs[m].monto;
       saldo += monto;
       aportado += monto;
       if (saldo < 0) [saldo, pendiente] = [saldo + pendiente, 0];
-      // Un centavo de margen: se retira lo que se ve en pantalla, que está redondeado
-      if (saldo < -0.01) faltaEn ??= new Date(dia * DIA);
+      if (saldo < -margen) faltaEn ??= new Date(dia * DIA);
       if (saldo < 0) saldo = 0;
     }
     while (pedidas[puntos.length] === dia) anotar();
@@ -55,4 +60,4 @@ function simular({ pago, tasas, movimientos }, fechas) {
   return { puntos, faltaEn };
 }
 
-module.exports = { simular, redondear };
+module.exports = { simular, redondear, DECIMALES };

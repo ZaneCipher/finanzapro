@@ -100,3 +100,17 @@ test('rechaza datos que no sirven y es de cada persona', async () => {
   }
   assert.deepEqual((await pedir('GET', '', undefined, otra)).data.ahorros, []);
 });
+
+test('guarda y calcula montos con nueve decimales, sin cambiar los que tienen dos', async () => {
+  const { data: a } = await pedir('POST', '', { nombre: 'Aplicación', tasa: 0, monto: 10.123456789 });
+  assert.deepEqual([a.valor, a.aportado, a.ganado], [10.123456789, 10.123456789, 0]);
+  const agregar = await pedir('POST', `/${a.id}/movimientos`, { tipo: 'agregar', monto: 0.000000001 });
+  assert.equal(agregar.data.valor, 10.12345679);
+  assert.equal((await pedir('POST', `/${a.id}/movimientos`, { tipo: 'quitar', monto: 10.1235 })).status, 400, 'no se quita más de lo que hay');
+  assert.equal((await pedir('POST', `/${a.id}/movimientos`, { tipo: 'quitar', monto: 10.12345679 })).data.valor, 0, 'se puede quitar todo');
+
+  // Un día al 10 %: 100,5 más lo ganado. Con dos decimales, el resultado sigue redondeado a centavos
+  const unDia = (monto) => simular({ pago: 'diario', tasas: [{ desde: '2026-01-01', valor: 10 }], movimientos: [{ fecha: '2026-01-01', monto }] }, ['2026-01-02']).puntos[0];
+  assert.equal(unDia(100.5).valor, 100.53);
+  assert.equal(unDia(100.123456789).valor, Number((100.123456789 * (1 + 0.1 / 365)).toFixed(9)));
+});

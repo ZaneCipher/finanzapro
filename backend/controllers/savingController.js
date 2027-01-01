@@ -3,7 +3,7 @@ const Saving = require('../models/Saving');
 const asyncHandler = require('../middleware/asyncHandler');
 const papelera = require('../services/papelera');
 const { estadoDeHoy, exigirFondos, sumar } = require('../services/ahorros');
-const { simular, redondear } = require('../utils/interes');
+const { simular, redondear, DECIMALES } = require('../utils/interes');
 const { hoy, periodoDe, fechaEnPeriodo } = require('../utils/fechas');
 
 const MAX_MONTO = 1e12;
@@ -20,9 +20,9 @@ const leerNumero = (res, valor, min, max, mensaje) => {
   if (!Number.isFinite(n) || n < min || n > max) fallar(res, mensaje);
   return n;
 };
-const leerMonto = (res, valor) => redondear(leerNumero(res, valor, 0.01, MAX_MONTO, 'El monto debe ser mayor a 0'));
+const leerMonto = (res, valor) => redondear(leerNumero(res, valor, 10 ** -DECIMALES, MAX_MONTO, 'El monto debe ser mayor a 0'), DECIMALES);
 const leerTasa = (res, valor) => leerNumero(res, valor, 0, 1000, 'El porcentaje anual debe estar entre 0 y 1000');
-const leerPlan = (res, valor) => redondear(leerNumero(res, valor, -MAX_MONTO, MAX_MONTO, 'El monto de cada mes no es válido'));
+const leerPlan = (res, valor) => redondear(leerNumero(res, valor, -MAX_MONTO, MAX_MONTO, 'El monto de cada mes no es válido'), DECIMALES);
 
 const leerFecha = (res, valor) => {
   const fecha = valor === undefined ? hoy() : new Date(valor);

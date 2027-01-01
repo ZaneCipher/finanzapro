@@ -1,5 +1,5 @@
 const Saving = require('../models/Saving');
-const { simular, redondear } = require('../utils/interes');
+const { simular, redondear, DECIMALES } = require('../utils/interes');
 const { hoy } = require('../utils/fechas');
 const fallo = require('../utils/errores');
 
@@ -12,7 +12,7 @@ const exigirFondos = (ahorro) => {
 };
 
 const sumar = (estados) => {
-  const total = (k) => redondear(estados.reduce((n, e) => n + e[k], 0));
+  const total = (k) => redondear(estados.reduce((n, e) => n + e[k], 0), DECIMALES);
   return { valor: total('valor'), aportado: total('aportado'), ganado: total('ganado') };
 };
 

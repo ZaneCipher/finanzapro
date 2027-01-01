@@ -32,5 +32,13 @@ export function parseAmount(text, { decimals = 2, grouping = true, negative = fa
   return Number(`${whole.replace(/[.,]/g, '') || 0}.${fraction || 0}`);
 }
 
+// Los bancos y aplicaciones con interés pueden dar montos y porcentajes muy detallados
+export const DECIMALES_INTERES = 9;
+
 // Para llenar un campo con un monto que ya existe
-export const amountText = (n) => (n === null || n === undefined || n === '' ? '' : String(n).replace('.', decimalSeparator()));
+export function amountText(n) {
+  if (n === null || n === undefined || n === '') return '';
+  // Los números muy pequeños se escriben como 1e-7 si no se indica cuántos decimales se quieren
+  const text = String(n).includes('e-') ? Number(n).toFixed(DECIMALES_INTERES).replace(/\.?0+$/, '') : String(n);
+  return text.replace('.', decimalSeparator());
+}
